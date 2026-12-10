@@ -2718,8 +2718,13 @@ function cancelMode({ keepText = false } = {}) {
  * checked against it). Returns the Indexer's answer; the page shows it when it is still the page
  * it was read for.
  */
+// Reads of the Indexer in the order they were asked (refresh): for each page, a read that comes back
+// after a later read of that page was already shown is not shown (2026-12-11).
+let readsAsked = 0;
+const readShown = new Map(); // viewKey -> the number of the newest read of that page shown
 async function refresh({ quiet = false, write = null } = {}) {
   const route = state.route, key = viewKey(route);
+  const asked = ++readsAsked;
   let response, info;
   if (viewsOn) {
     const viewer = viewViewer();
@@ -2736,10 +2741,14 @@ async function refresh({ quiet = false, write = null } = {}) {
     if (SYNCED_READS) throw new Error(T('このパソコンの試験用Indexerから、保存済みの記録を読めませんでした。'));
     throw new Error(info.message || info.error || T('テスト用チェーンのインデクサーにつながりません。'));
   }
+  // The page changed while this was read: it is kept for that page, and this one is read on its own.
+  if (viewsOn && viewKey(state.route) !== key) { if (!write) keepView(key, info); return info; }
+  // A read asked for earlier than the one on screen (it was slower): what is shown stays, so the
+  // screen never goes back to before a record it already showed. The caller still gets its answer.
+  if (asked < (readShown.get(key) || 0)) return info;
+  readShown.set(key, asked);
   if (viewsOn) {
     if (!write) keepView(key, info);
-    // The page changed while this was read: it is kept for that page, and this one is read on its own.
-    if (viewKey(state.route) !== key) return info;
     viewShown = key;
     viewShownFor = info.viewer ?? null;
   }
@@ -3239,14 +3248,17 @@ async function publishMainnet(buildBody) {
   const prepared = await writer.sign({ verified, body, quoted });
   const onStatus = (text, hash) => tell(hash ? T('{text}（取引 {short}）', { text, short: short(hash) }) : text);
   if (writer.v3) {
+    let sent;
     try {
-      if (writer.direct) await writer.sendDirect(prepared, { resync: syncedSnapshot, onStatus });
-      else await writer.handOver(prepared, { resync: syncedSnapshot, onStatus });
+      if (writer.direct) sent = await writer.sendDirect(prepared, { resync: syncedSnapshot, onStatus });
+      else sent = await writer.handOver(prepared, { resync: syncedSnapshot, onStatus });
     } finally { if (sendStopped()) { renderComposer(); renderFeed(); } }
+    await afterRecord(sent?.commitment);
     return true;
   }
   try {
-    await writer.send(prepared, { resync: syncedSnapshot, onStatus });
+    const sent = await writer.send(prepared, { resync: syncedSnapshot, onStatus });
+    await afterRecord(sent?.commitment);
   } catch (error) {
     if (sendStopped()) {
       renderComposer();
@@ -3255,6 +3267,18 @@ async function publishMainnet(buildBody) {
     throw error;
   }
   return true;
+}
+/**
+ * After a record is on the chain and the Indexer has it (2026-12-11, the owner: a ❤ showed only
+ * after 更新): the lists kept from before may all be out of date, so they are dropped, and the
+ * page now open is read again, as 更新 does (with the record, so a reply just sent is there too).
+ * Reads only; a failed read leaves the screen as it is.
+ */
+async function afterRecord(commitment = null) {
+  viewCache.clear();
+  const account = accountKey();
+  const write = viewsOn && account ? { accounts: [account], events: commitment ? [commitment] : [] } : null;
+  try { await refresh({ quiet: true, write }); } catch { /* what the write read stays on screen */ }
 }
 /** V3 「自分で送る」: the event waiting at the validator, sent from the owner's wallet (the owner pays). */
 async function sendOwnClick() {
@@ -3272,7 +3296,10 @@ async function sendOwnClick() {
     const result = await writer.sendOwn({ resync: syncedSnapshot, onStatus: sendStatus });
     // Settled without sending (already recorded, or can no longer be): say what was found.
     if (!result.hash) { const message = pendingMessage(result); tell(message.text, message.ok ? 'ok' : ''); }
-    else tell(T('自分で送りました。{chainWord}に記録され、インデクサーが確認しました。', { chainWord: MODE.chainWord }), 'ok');
+    else {
+      await afterRecord(result.commitment);
+      tell(T('自分で送りました。{chainWord}に記録され、インデクサーが確認しました。', { chainWord: MODE.chainWord }), 'ok');
+    }
   } catch (error) {
     tell(error.shortMessage || error.message || T('送れませんでした。'), 'error');
   } finally {
