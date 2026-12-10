@@ -1,20 +1,20 @@
 # 投稿用の鍵（委任）仕様案
 
-状態: **実装中**（2026-12-02、持ち主が「委任を入れる」と決めた）。
-- ✅ コントラクト（RC2 案、`BOUND_VERSION` 3）：`src/CAWDBPAnchorV4Bound.sol`。テスト `test/bound/BoundDelegation.t.sol`（19 件）を足し、全 215 件が通過（forge 1.5.1、solc 0.8.30+commit.73712a01、オフライン）。大きさ 15,899 バイト（上限まで 8,677）。
-- ✅ Indexer（形式 `bound-v3`、replayRevision 5）と送り役：テスト通過（Indexer 83、送り役 35）。
-- ✅ 画面（42GRAM・42Channel）：`web/src/posting-key.mjs`（鍵の保存・範囲・許可のリンク）、`posting-key-view.mjs`
+状態: **実装済み**。2026-12-07 に RC3 をテストネット（42 Chain Testnet）に置きました。本番（42 Chain）はまだです。
+- コントラクト：`src/CAWDBPAnchorV4Bound.sol`（`BOUND_VERSION` 3）。テスト `test/bound/BoundDelegation.t.sol`、
+  不変条件のテスト `test/bound/BoundInvariant.t.sol`（2026-12-10）。
+- Indexer（形式 `bound-v3`）と送り役。
+- 画面（42GRAM・42Channel）：`web/src/posting-key.mjs`（鍵の保存・範囲・許可のリンク）、`posting-key-view.mjs`
   （「この端末で投稿する」「投稿用の鍵を許可する」）、`qr.mjs`（許可のリンクの QR コード）、`trial-writer.mjs`
-  （鍵で署名する道）。画面のテスト 338 件中 335 件通過（残り 3 件は今までと同じ、この PC に Linux 版 esbuild が無いため）。
-- ✅ 本物のチェーンでの通しのテスト `web/test/posting-key-anvil-e2e.mjs`（Anvil に RC2 を置き、画面の部品・本物の送り役・
+  （鍵で署名する道）。
+- 本物のチェーンでの通しのテスト `web/test/posting-key-anvil-e2e.mjs`（Anvil にコントラクトを置き、画面の部品・本物の送り役・
   Indexer で、許可 → ウォレットなしで投稿と ❤ → 範囲外の削除は Indexer が無効 → 1 日の上限 → 取り消し → すべて取り消し →
-  期限切れ → 鍵では引き出せない、まで通過）。今までの `bound-web-anvil-e2e.mjs`（MetaMask の道）も通過。
-- ✅ 監査の資料：`docs/AUDIT_BRIEF_RC2.md`。包み（zip、ライブラリ同梱で 215 件通過）と AI 向けの 1 ファイルは PC の `tools\review\`。
-- ✅ 配置画面は RC2 を置く（`web/src/names-production-artifacts-anchor.json` を RC2 で作り直した）。本番の設定は `bound-v3`。
-- [ ] 通し稽古（RC2 を置き直す、`docs/REHEARSAL.md` の F）。
-- 初期値は 8 章のおすすめのまま（持ち主の返事待ち。あとから変えられる）。
+  期限切れ → 鍵では引き出せない）。
+- 有志のレビューの指摘（取り消した鍵をもう一度許可すると、取り消す前の署名が通るようになる、L-2）は RC3 で直しました。
 
-対象: 投稿コントラクト `CAWDBPAnchorV4Bound`（いまは RC1 を凍結中、本番は未配置）、Indexer、送り役、42GRAM・42Channel の画面。
+以下は、実装の前に書いた仕様案です（決めることと、決まったものは 8 章）。
+
+対象: 投稿コントラクト `CAWDBPAnchorV4Bound`、Indexer、送り役、42GRAM・42Channel の画面。
 
 ## 目的
 
