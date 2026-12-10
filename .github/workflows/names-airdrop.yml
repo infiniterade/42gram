@@ -19,6 +19,7 @@ on:
       - "src/trial/TrialCawNamesV2*.sol"
       - "web/src/names-airdrop-trial*"
       - "web/src/names-trial-artifacts.json"
+      - "web/scripts/names-trial-artifacts.mjs"
       - "web/src/names-mint.mjs"
       - "web/src/caw-deposit.mjs"
       - "web/src/production-contracts.mjs"
@@ -51,6 +52,7 @@ on:
       - "src/trial/TrialCawNamesV2*.sol"
       - "web/src/names-airdrop-trial*"
       - "web/src/names-trial-artifacts.json"
+      - "web/scripts/names-trial-artifacts.mjs"
       - "web/src/names-mint.mjs"
       - "web/src/caw-deposit.mjs"
       - "web/src/production-contracts.mjs"
@@ -150,7 +152,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Compile the trial contracts and testCAW
         run: forge build
-      - name: Check that the page deploys what this build produced
+      - name: Check the trial record against this build (code the same but the metadata hash; the V2 trial as placed)
         run: node web/scripts/names-trial-artifacts.mjs --check
       - name: Install browser SDK dependencies
         working-directory: web

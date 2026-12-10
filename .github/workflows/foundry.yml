@@ -40,5 +40,5 @@ jobs:
       - name: Run unit and fuzz tests
         run: forge test -vvv
 
-      - name: Check that the names-trial page deploys what this build produced
+      - name: Check the names-trial record against this build (code the same but the metadata hash; the V2 trial as placed)
         run: node web/scripts/names-trial-artifacts.mjs --check

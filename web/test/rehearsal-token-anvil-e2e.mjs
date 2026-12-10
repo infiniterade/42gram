@@ -4,7 +4,7 @@
 // with its minter written in) is put at its real address, so the page runs
 // unchanged and checks the real code hash. A stand-in for MetaMask forwards to
 // Anvil, which sends for the selected wallet (impersonated).
-//   forge build; (cd web && npm install)
+//   (cd web && npm install)
 //   anvil --chain-id 421018 --port 18547 &
 //   node web/test/rehearsal-token-anvil-e2e.mjs
 import assert from 'node:assert/strict';
@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Contract, JsonRpcProvider, Wallet, getAddress, keccak256, toBeHex } from 'ethers';
 import { TOKEN, TOKEN_ABI, TOKEN_CODE_HASH } from '../src/rehearsal-token-core.mjs';
+import { expectedRuntime } from '../src/names-trial-core.mjs';
 
 const RPC = process.env.REHEARSAL_TOKEN_E2E_RPC || 'http://127.0.0.1:18547';
 const provider = new JsonRpcProvider(RPC, 421018, { staticNetwork: true, cacheTimeout: -1 });
@@ -23,15 +24,15 @@ assert.match(await provider.send('web3_clientVersion', []), /^anvil\//i, 'only a
 assert.equal(BigInt(await provider.send('eth_chainId', [])), 421018n);
 const E = 10n ** 18n;
 
-// 42 Chain's testCAW: the compiled runtime with its minter (the owner's wallet) in the immutable.
+// 42 Chain's testCAW: the recorded runtime (web/src/names-trial-artifacts.json, the code that was
+// placed) with its minter (the owner's wallet) in the immutable. Not this build's out/: the license
+// line in TestCAW.sol changed after it was placed, so a new build differs in the metadata hash.
+// names-trial-artifacts.mjs --check (CI) holds the record to this build except that hash.
 const MINTER = '0x2493c525577701eA4833dE6D08d7e86405B54200';
-const compiled = JSON.parse(await readFile(new URL('../../out/TestCAW.sol/TestCAW.json', import.meta.url), 'utf8'));
-let runtime = compiled.deployedBytecode.object.slice(2);
-for (const refs of Object.values(compiled.deployedBytecode.immutableReferences)) {
-  for (const { start, length } of refs) runtime = runtime.slice(0, start * 2) + MINTER.slice(2).toLowerCase().padStart(64, '0') + runtime.slice((start + length) * 2);
-}
-assert.equal(keccak256('0x' + runtime), TOKEN_CODE_HASH, 'the same code as 42 Chain\'s testCAW');
-await provider.send('anvil_setCode', [TOKEN, '0x' + runtime]);
+const record = JSON.parse(await readFile(new URL('../src/names-trial-artifacts.json', import.meta.url), 'utf8'));
+const runtime = expectedRuntime(record.token, MINTER);
+assert.equal(keccak256(runtime), TOKEN_CODE_HASH, 'the same code as 42 Chain\'s testCAW');
+await provider.send('anvil_setCode', [TOKEN, runtime]);
 const other = Wallet.createRandom().address;
 for (const who of [MINTER, other]) {
   await provider.send('anvil_setBalance', [who, toBeHex(10n * E)]);
