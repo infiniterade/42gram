@@ -18,6 +18,7 @@ import { BLOCKED_BY_TEXT, createBlocks } from './blocks.mjs';
 import { createReplyBox, createSentNotice, flashCard } from './inline-reply.mjs';
 import { icon } from './icons.mjs';
 import { accountHref, parseRoute, routeHref } from './router.mjs';
+import { findOwnedNft, parseIconLink } from './icon-link.mjs';
 import { matchesSearch, searchTerms } from './search.mjs';
 import { captureTimelineAnchor, decorateNav, markNav, restoreTimelineAnchor, setBadge } from './shell.mjs';
 import { buildNotifications, countUnread } from './notifications.mjs';
@@ -439,6 +440,16 @@ function authorLanguage(ref) {
 }
 /** The 「編集」 and 「削除宣言」 windows (made once the page is set up). */
 let postWindows = null;
+// 42gAvatarMaker's 「42GRAMで使う」 (2026-12-10, the owner): #/icon/<contract>/<token ID> (icon-link.mjs)
+// opens the profile editor with that NFT chosen in 「持っているNFTから選ぶ」 (applyPendingIcon). The
+// link is read before the page is drawn and replaced by the home page; it waits for the wallet.
+let pendingIcon = takeIconLink();
+let iconAsked = false, iconBusy = false;
+function takeIconLink() {
+  const icon = parseIconLink(location.hash);
+  if (icon) history.replaceState(null, '', location.pathname + location.search + '#/');
+  return icon;
+}
 const state = {
   config: null, snapshot: null, provider: null, signer: null, wallet: null, testAccount: false,
   // The post box at the top writes new posts; 「編集」 and 「削除宣言」 open a window (postWindows).
@@ -635,6 +646,8 @@ function setBusy(value, label = T('処理中…')) {
   renderFollowStats();
   if (!value) renderDepositBox();
   else for (const id of DEPOSIT_BUTTONS) if ($(id)) $(id).disabled = true;
+  // The link from 42gAvatarMaker waits while something runs (e.g. 「ウォレットをつなぐ」).
+  if (!value && pendingIcon) setTimeout(applyPendingIcon, 0);
 }
 /** V4: what the active name holds in the CAW Deposit, and the wallet's CAW (testCAW in the trials). Reads only. */
 const DEPOSIT_BUTTONS = ['deposit-btn', 'withdraw-btn', 'withdraw-all-btn', 'testcaw-claim-btn'];
@@ -3609,6 +3622,7 @@ function renderProfile() {
   $('profile-service-note').textContent = state.profileService === 'down' ?
     T('プロフィール共有サービスに接続できません（表示名・アイコンは表示されません）。') : '';
   $('profile-edit-btn').disabled = state.profileService !== 'ok';
+  if (pendingIcon) setTimeout(applyPendingIcon, 0);
 }
 // The icon chosen in the editor: { kind: 'image', cid, image } (uploaded),
 // { kind: 'nft', contract, tokenId, image } or null. For an NFT, the contract /
@@ -3736,6 +3750,44 @@ function closeProfileEditor({ force = false } = {}) {
   if (profileDialog) { if ((force || !state.busy) && profileDialog.open) profileDialog.close(); return; }
   $('profile-form').hidden = true;
   $('profile-edit-btn').hidden = false;
+}
+/**
+ * The link from 42gAvatarMaker (pendingIcon): opens the profile editor with that NFT chosen, once the
+ * wallet that may edit the profile is connected (tried again each time the profile is drawn). The
+ * list is read again, as the avatar may have just been made. An NFT not in the list yet (the
+ * explorer may not have read a new mint) gets its numbers entered, as under 「番号を直接入れる」:
+ * 「保存する」 checks the holder and the picture either way. Nothing is saved without 「保存する」.
+ */
+async function applyPendingIcon() {
+  if (!pendingIcon || iconBusy || state.busy) return;
+  if (READ_ONLY || !profilesOn()) { pendingIcon = null; return; }
+  if (state.profileService !== 'ok' || !canEditProfile()) {
+    if (!iconAsked && state.profileService !== 'unknown') {
+      iconAsked = true;
+      tell(state.wallet ? T('アバターをアイコンにするには、そのアバターを持っているウォレットの CAW NAME を選んでください。') :
+        T('アバターをアイコンにするには、ウォレットをつないでください。つなぐと、プロフィールの編集が開きます。'));
+    }
+    return;
+  }
+  const want = pendingIcon;
+  pendingIcon = null;
+  iconBusy = true;
+  try {
+    openProfileEditor();
+    ownedNfts = null;
+    if ($('nft-box').hidden) await toggleNftPicker();
+    const nft = findOwnedNft(ownedNfts?.list, want.contract, want.tokenId);
+    if (nft) {
+      chooseAvatar(nft);
+      $('nft-note').textContent = T('{name} を選びました。「保存する」を押すと、アイコンになります。', { name: nft.name });
+    } else {
+      $('profile-avatar-contract').value = want.contract;
+      $('profile-avatar-token').value = want.tokenId;
+      avatarDraft = { kind: 'nft', contract: want.contract, tokenId: want.tokenId, image: null };
+      renderAvatarPreview();
+      $('nft-note').textContent = T('リンクの NFT（#{tokenId}）は、まだ一覧に出ていません。番号を入れておきました。「保存する」を押すと、持ち主と絵を確かめてからアイコンになります。', { tokenId: want.tokenId });
+    }
+  } finally { iconBusy = false; }
 }
 async function saveProfile() {
   if (state.busy || READ_ONLY || !profilesOn()) return;
@@ -4310,6 +4362,8 @@ async function readWantedProfiles() {
   } catch { /* the initials stay */ }
 }
 window.addEventListener('hashchange', () => {
+  const icon = takeIconLink();
+  if (icon) { pendingIcon = icon; iconAsked = false; setTimeout(applyPendingIcon, 0); }
   const next = parseRoute(location.hash);
   navigated = true;
   if (location.hash.startsWith('#/') || next.view !== state.route.view) { closeReply(); topKey = null; state.cardStatus = null; tell(''); }
