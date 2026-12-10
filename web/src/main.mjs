@@ -444,7 +444,7 @@ let postWindows = null;
 // opens the profile editor with that NFT chosen in 「持っているNFTから選ぶ」 (applyPendingIcon). The
 // link is read before the page is drawn and replaced by the home page; it waits for the wallet.
 let pendingIcon = takeIconLink();
-let iconAsked = false, iconBusy = false;
+let iconSaid = null, iconBusy = false, iconList = null, walletChecked = false;
 function takeIconLink() {
   const icon = parseIconLink(location.hash);
   if (icon) history.replaceState(null, '', location.pathname + location.search + '#/');
@@ -3780,19 +3780,26 @@ function closeProfileEditor({ force = false } = {}) {
 }
 /**
  * The link from 42gAvatarMaker (pendingIcon): opens the profile editor with that NFT chosen, once the
- * wallet that may edit the profile is connected (tried again each time the profile is drawn). The
- * list is read again, as the avatar may have just been made. An NFT not in the list yet (the
- * explorer may not have read a new mint) gets its numbers entered, as under 「番号を直接入れる」:
- * 「保存する」 checks the holder and the picture either way. Nothing is saved without 「保存する」.
+ * wallet that may edit the profile is connected (tried again each time the profile is drawn and when
+ * something that ran ends). Until then it says it is getting ready; only when the wallet this site
+ * was allowed is not there (walletChecked) does it ask to connect one (2026-12-11, the owner: it took
+ * a while before the editor opened). The wallet's NFTs are read as soon as the wallet is known, while
+ * the page is still loading, so the list is there when the editor opens; the list is read on each
+ * link, as the avatar may have just been made. An NFT not in the list yet (the explorer may not have
+ * read a new mint) gets its numbers entered, as under 「番号を直接入れる」: 「保存する」 checks the
+ * holder and the picture either way. Nothing is saved without 「保存する」.
  */
 async function applyPendingIcon() {
-  if (!pendingIcon || iconBusy || state.busy) return;
+  if (!pendingIcon || iconBusy) return;
   if (READ_ONLY || !profilesOn()) { pendingIcon = null; return; }
-  if (state.profileService !== 'ok' || !canEditProfile()) {
-    if (!iconAsked && state.profileService !== 'unknown') {
-      iconAsked = true;
-      tell(state.wallet ? T('アバターをアイコンにするには、そのアバターを持っているウォレットの CAW NAME を選んでください。') :
-        T('アバターをアイコンにするには、ウォレットをつないでください。つなぐと、プロフィールの編集が開きます。'));
+  if (state.wallet) iconListFor(profileSigner()?.owner || state.wallet);
+  if (state.busy || state.profileService !== 'ok' || !canEditProfile()) {
+    const say = !walletChecked || state.busy || state.profileService === 'unknown' ? 'wait' : state.wallet ? 'name' : 'connect';
+    if (iconSaid !== say) {
+      iconSaid = say;
+      tell(say === 'wait' ? T('リンクのアバターをアイコンに選ぶ準備をしています…（ウォレットとプロフィールを読み込み中）') :
+        say === 'name' ? T('アバターをアイコンにするには、そのアバターを持っているウォレットの CAW NAME を選んでください。') :
+          T('アバターをアイコンにするには、ウォレットをつないでください。つなぐと、プロフィールの編集が開きます。'));
     }
     return;
   }
@@ -3801,20 +3808,40 @@ async function applyPendingIcon() {
   iconBusy = true;
   try {
     openProfileEditor();
-    ownedNfts = null;
-    if ($('nft-box').hidden) await toggleNftPicker();
-    const nft = findOwnedNft(ownedNfts?.list, want.contract, want.tokenId);
+    if (iconSaid === 'wait') tell('');
+    const holder = profileSigner()?.owner || state.wallet;
+    $('nft-box').hidden = false;
+    $('nft-pick').setAttribute('aria-expanded', 'true');
+    const note = $('nft-note');
+    note.textContent = T('持っているNFTを探しています…');
+    $('nft-grid').replaceChildren();
+    let nft = null;
+    try {
+      const list = await iconListFor(holder);
+      ownedNfts = { wallet: holder, list };
+      renderNftGrid();
+      nft = findOwnedNft(list, want.contract, want.tokenId);
+    } catch { ownedNfts = null; }
     if (nft) {
       chooseAvatar(nft);
-      $('nft-note').textContent = T('{name} を選びました。「保存する」を押すと、アイコンになります。', { name: nft.name });
+      note.textContent = T('{name} を選びました。「保存する」を押すと、アイコンになります。', { name: nft.name });
     } else {
       $('profile-avatar-contract').value = want.contract;
       $('profile-avatar-token').value = want.tokenId;
       avatarDraft = { kind: 'nft', contract: want.contract, tokenId: want.tokenId, image: null };
       renderAvatarPreview();
-      $('nft-note').textContent = T('リンクの NFT（#{tokenId}）は、まだ一覧に出ていません。番号を入れておきました。「保存する」を押すと、持ち主と絵を確かめてからアイコンになります。', { tokenId: want.tokenId });
+      note.textContent = T('リンクの NFT（#{tokenId}）は、まだ一覧に出ていません。番号を入れておきました。「保存する」を押すと、持ち主と絵を確かめてからアイコンになります。', { tokenId: want.tokenId });
     }
-  } finally { iconBusy = false; }
+  } finally { iconBusy = false; iconList = null; iconSaid = null; }
+}
+/** The wallet's NFTs for the link, read once per link and wallet (started early by applyPendingIcon). */
+function iconListFor(wallet) {
+  if (!iconList || !equals(iconList.wallet, wallet)) {
+    const promise = fetchOwnedNfts(PROFILE_SERVICE, wallet);
+    promise.catch(() => null); // read when the editor opens; a failure is handled there
+    iconList = { wallet, promise };
+  }
+  return iconList.promise;
 }
 async function saveProfile() {
   if (state.busy || READ_ONLY || !profilesOn()) return;
@@ -4390,7 +4417,7 @@ async function readWantedProfiles() {
 }
 window.addEventListener('hashchange', () => {
   const icon = takeIconLink();
-  if (icon) { pendingIcon = icon; iconAsked = false; setTimeout(applyPendingIcon, 0); }
+  if (icon) { pendingIcon = icon; iconSaid = null; iconList = null; setTimeout(applyPendingIcon, 0); }
   const next = parseRoute(location.hash);
   navigated = true;
   if (location.hash.startsWith('#/') || next.view !== state.route.view) { closeReply(); topKey = null; state.cardStatus = null; tell(''); }
@@ -4440,6 +4467,8 @@ window.addEventListener('storage', (event) => {
 });
 refreshClick();
 // After a reload the wallet is still connected to this site: no need to press 「ウォレットをつなぐ」 again.
-restoreWallet();
+// Once that is known, the link from 42gAvatarMaker either opens the editor or asks for the wallet.
+restoreWallet().finally(() => { walletChecked = true; if (pendingIcon) setTimeout(applyPendingIcon, 0); });
+if (pendingIcon) setTimeout(applyPendingIcon, 0);
 // This browser's posting keys (IndexedDB): the post box opens for a name with a live one.
 loadDeviceKeys().then(() => { renderComposer(); renderFeed(); });

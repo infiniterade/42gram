@@ -883,6 +883,7 @@ export default {
   "自己紹介": "Bio",
   "アイコン（任意）": "Icon (optional)",
   "持っているNFTから選ぶ": "Choose from your NFTs",
+  "リンクのアバターをアイコンに選ぶ準備をしています…（ウォレットとプロフィールを読み込み中）": "Getting ready to choose the avatar in the link as your icon… (loading your wallet and profile) ",
   "アバターをアイコンにするには、そのアバターを持っているウォレットの CAW NAME を選んでください。": "To make the avatar your icon, choose a CAW NAME of the wallet that holds it. ",
   "アバターをアイコンにするには、ウォレットをつないでください。つなぐと、プロフィールの編集が開きます。": "To make the avatar your icon, connect your wallet. The profile editor then opens. ",
   "{name} を選びました。「保存する」を押すと、アイコンになります。": "{name} is chosen. Press “Save” to make it your icon. ",

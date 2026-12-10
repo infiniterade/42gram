@@ -58,5 +58,10 @@ test('the page reads the link before drawing, and chooses only from the list or 
   const body = main.slice(start, main.indexOf('async function saveProfile()'));
   assert.ok(start > 0 && body.length > 0);
   assert.doesNotMatch(body, /saveProfile\(|storeProfile\(/);
-  assert.match(body, /findOwnedNft\(ownedNfts\?\.list, want\.contract, want\.tokenId\)/);
+  // chosen only from the wallet's own list (read for this link), else the numbers are typed in
+  assert.match(body, /const list = await iconListFor\(holder\);/);
+  assert.match(body, /findOwnedNft\(list, want\.contract, want\.tokenId\)/);
+  // it asks for the wallet only once the wallet this site was allowed has been looked for (2026-12-11)
+  assert.match(body, /!walletChecked \|\| state\.busy \|\| state\.profileService === 'unknown' \? 'wait'/);
+  assert.match(main, /restoreWallet\(\)\.finally\(\(\) => \{ walletChecked = true; if \(pendingIcon\) setTimeout\(applyPendingIcon, 0\); \}\);/);
 });
