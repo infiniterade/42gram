@@ -1,0 +1,489 @@
+/* 42GRAM BBS (bbs.html). 42GRAM's colours (mustard, navy; 青 and 夜 as in
+   theme.mjs, the same choice as 42GRAM), the reading of a 2ch board: numbered
+   comments, a one-line header each, >>N anchors, and ガルちゃん-style ❤ / 👎
+   whose ❤ count makes a comment larger, bolder and redder (heat-0 … heat-5). */
+/* Space Mono, 42GRAM's own font (its 42GRAM wordmark): the board's wordmark, numbers and its 「42GRAM」 button
+   use it. Until 2026-12-06 the board did not load it, so they fell back to the system's monospace. */
+@import '@fontsource/space-mono/400.css';
+@import '@fontsource/space-mono/700.css';
+:root,
+[data-theme="day"] {
+  --accent: #fac237;
+  --accent-press: #e9ad17;
+  --on-accent: #151426;
+  --navy: #151426;
+  --page: #ffffff;
+  --surface: #f7f6fa;
+  --ink: #0f1419;
+  --ink-soft: #3d4a55;
+  --muted: #687684;
+  --faint: #8b96a1;
+  --line: #e6e4ee;
+  --tint: #fff3cc;
+  --link: #1660c9;
+  --bar-bg: #fac237;
+  --bar-ink: #151426;
+  --bar-hover: rgba(21, 20, 38, .1);
+  --like: #e0245e;
+  --like-bg: #ffe7ef;
+  --bad: #3f6ea8;
+  --bad-bg: #e8f0fb;
+  --heat-3: #c2410c;
+  --heat-4: #dc2626;
+  --heat-5: #e11d48;
+  --closing: #b42318;
+  color-scheme: light;
+}
+[data-theme="blue"] {
+  --accent: #1d9bf0;
+  --accent-press: #1a8cd8;
+  --on-accent: #ffffff;
+  --tint: #e8f5fd;
+  --bar-bg: #1a8cd8;
+  --bar-ink: #ffffff;
+  --bar-hover: rgba(255, 255, 255, .16);
+}
+[data-theme="night"] {
+  --accent: #fac237;
+  --accent-press: #e9ad17;
+  --on-accent: #151426;
+  --page: #0e0d1c;
+  --surface: #17162b;
+  --ink: #eceaf4;
+  --ink-soft: #c9c6d8;
+  --muted: #9a97ad;
+  --faint: #7c7993;
+  --line: #2a2945;
+  --tint: #2a2440;
+  --link: #7cb4ff;
+  --bar-bg: #0e0d1c;
+  --bar-ink: #fac237;
+  --bar-hover: rgba(250, 194, 55, .12);
+  --like: #ff6b98;
+  --like-bg: #3a1a2a;
+  --bad: #8fb4e8;
+  --bad-bg: #1a2640;
+  --heat-3: #fb923c;
+  --heat-4: #f87171;
+  --heat-5: #fb7185;
+  --closing: #ff8a7a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.7 system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+}
+.mono, .bbs-wordmark, .bbs-no, .bbs-count, .bbs-rank, .bbs-vote b { font-family: "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+a { color: var(--link); }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+[data-theme="night"] :focus-visible { outline-color: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The bar at the top: the 42GRAM mustard. */
+.bbs-bar {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--bar-bg); color: var(--bar-ink);
+  border-bottom: 1px solid rgba(21, 20, 38, .12);
+}
+.bbs-bar-in {
+  max-width: 880px; margin: 0 auto; padding: 8px 16px;
+  display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap;
+}
+.bbs-wordmark {
+  color: inherit; text-decoration: none; font-weight: 700; font-size: 20px; letter-spacing: -.02em;
+  display: inline-flex; align-items: baseline; gap: 6px;
+}
+.bbs-wordmark small { font-size: 12px; font-weight: 700; letter-spacing: .08em; opacity: .8; }
+.bbs-nav { display: flex; gap: 2px; flex-wrap: wrap; }
+.bbs-nav a {
+  color: inherit; text-decoration: none; font-weight: 600; font-size: 14px;
+  padding: 4px 10px; border-radius: 999px;
+}
+.bbs-nav a:hover { background: var(--bar-hover); }
+/* 「42GRAM」 (back to the SNS) stands apart from the board's own items: in 42GRAM's wordmark font and
+   spacing (36px at -1px there), in an outlined pill (2026-12-06; a heavier weight alone did not show, as Windows' font stops at bold). */
+.bbs-nav a.bbs-nav-gram {
+  font-family: "Space Mono", ui-monospace, monospace; font-weight: 700; font-size: 15px; letter-spacing: -.03em;
+  border: 2px solid currentColor; padding: 2px 10px; margin-left: 4px;
+}
+.bbs-nav a[aria-current="page"] { background: var(--navy); color: var(--accent); }
+[data-theme="blue"] .bbs-nav a[aria-current="page"] { background: #fff; color: #0b5fa5; }
+[data-theme="night"] .bbs-nav a[aria-current="page"] { background: var(--accent); color: var(--navy); }
+.bbs-me { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+.bbs-me .who { font-weight: 700; }
+.bbs-me .who small { font-weight: 400; opacity: .8; }
+.bbs-chip {
+  border: 1.5px solid currentColor; background: transparent; color: inherit;
+  border-radius: 999px; padding: 2px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.bbs-chip:hover { background: var(--bar-hover); }
+a.bbs-chip { text-decoration: none; display: inline-block; }
+.bbs-me a { color: inherit; font-weight: 600; }
+.bbs-balance { font-family: "Space Mono", ui-monospace, monospace; font-size: 12px; text-decoration: none; }
+.bbs-chip.solid { background: var(--navy); color: var(--accent); border-color: var(--navy); }
+[data-theme="night"] .bbs-chip.solid { background: var(--accent); color: var(--navy); border-color: var(--accent); }
+
+.bbs-main { max-width: 880px; margin: 0 auto; padding: 16px 16px 120px; }
+.bbs-status { min-height: 1.4em; margin: 0 0 10px; font-size: 13px; color: var(--muted); white-space: pre-line; }
+.bbs-status.ok { color: #1d7a3e; }
+.bbs-status.error { color: var(--closing); font-weight: 600; }
+[data-theme="night"] .bbs-status.ok { color: #6fd39a; }
+.bbs-notice {
+  margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 13px;
+  background: var(--tint); color: var(--ink-soft); border: 1px solid var(--line);
+}
+.bbs-notice strong { color: var(--ink); }
+/* The site's own line (テストネット・通し稽古): quiet, on the topic list only (2026-12-06). */
+.bbs-site-line { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+
+/* Topics: one row each, newest activity first. */
+.bbs-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
+.bbs-head h1 { margin: 0; font-size: 22px; line-height: 1.35; }
+.bbs-head .spacer { flex: 1; }
+.bbs-search {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 6px 14px; min-width: 200px; font: inherit; font-size: 14px;
+}
+.bbs-button {
+  display: inline-block; border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 700; cursor: pointer;
+  background: var(--navy); color: var(--accent); text-decoration: none; line-height: 1.5;
+}
+[data-theme="blue"] .bbs-button { background: var(--accent); color: #fff; }
+[data-theme="night"] .bbs-button { background: var(--accent); color: var(--navy); }
+.bbs-button:hover { filter: brightness(1.08); }
+.bbs-button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.bbs-button.quiet { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.bbs-topics { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.bbs-topic-row {
+  display: grid; grid-template-columns: 2.6em 1fr; gap: 2px 10px; align-items: baseline;
+  padding: 10px 6px; border-bottom: 1px solid var(--line);
+}
+.bbs-topic-row:hover { background: var(--surface); }
+.bbs-rank { color: var(--faint); font-size: 13px; text-align: right; }
+.bbs-topic-title { font-weight: 700; font-size: 16px; text-decoration: none; color: var(--ink); overflow-wrap: anywhere; }
+.bbs-topic-title:hover { text-decoration: underline; }
+/* The whole row opens the topic, not only the words of its title (2026-12-02, the owner): the title's
+   link is stretched over the row. The row has no other link; anything added later sits above it. */
+.bbs-topic-row { position: relative; }
+.bbs-topic-title::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.bbs-topic-row:hover .bbs-topic-title { text-decoration: underline; }
+.bbs-topic-row:has(.bbs-topic-title:focus-visible) { outline: 3px solid var(--focus, var(--navy)); outline-offset: -3px; }
+.bbs-topic-title:focus-visible { outline: none; }
+.bbs-topic-row a:not(.bbs-topic-title), .bbs-topic-row button { position: relative; z-index: 1; }
+.bbs-topic-row:active { background: var(--surface); }
+.bbs-count { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 4px; }
+/* The last comment's time, at the end of 「@〇〇 が立てたトピック　最新 N：名前「…」」 (2026-12-02, the owner). */
+.bbs-when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.bbs-topic-words { margin-right: 10px; }
+.bbs-topic-sub { grid-column: 2; color: var(--muted); font-size: 12px; }
+/* 「もっと見る（残り N 件）」 under the topic list. */
+.bbs-more { display: block; width: 100%; margin: 14px 0 4px; }
+.bbs-more[hidden] { display: none; }
+.bbs-tag {
+  display: inline-block; font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 4px; margin-right: 6px;
+  vertical-align: 2px; background: var(--surface); color: var(--muted); border: 1px solid var(--line);
+}
+.bbs-tag.closed { background: var(--closing); color: #fff; border-color: var(--closing); }
+.bbs-empty { color: var(--muted); padding: 24px 6px; }
+
+/* A topic: its title post, then the comments. */
+.bbs-topic-head { padding: 6px 0 12px; border-bottom: 3px solid var(--accent); margin-bottom: 6px; }
+.bbs-topic-head h1 { margin: 0 0 4px; font-size: 24px; line-height: 1.35; overflow-wrap: anywhere; }
+.bbs-topic-meta { color: var(--muted); font-size: 13px; }
+.bbs-topic-body { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); }
+.bbs-comments { list-style: none; margin: 0; padding: 0; }
+.bbs-comment { padding: 12px 6px 10px; border-bottom: 1px solid var(--line); scroll-margin-top: 70px; }
+.bbs-comment.target { animation: bbs-flash 2.4s ease-out; }
+@keyframes bbs-flash { 0%, 40% { background: var(--tint); } 100% { background: transparent; } }
+.bbs-comment-head { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+.bbs-no {
+  font-weight: 700; font-size: 14px; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px;
+}
+.bbs-no:hover { color: var(--accent-press); }
+.bbs-name { color: #1d7a3e; font-weight: 700; }
+[data-theme="night"] .bbs-name { color: #6fd39a; }
+.bbs-handle { color: var(--muted); }
+/* The @CAW NAME: a link to its 42GRAM page. */
+a.bbs-handle-link { color: var(--muted); text-decoration: none; }
+a.bbs-handle-link:hover, a.bbs-handle-link:focus-visible { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.bbs-edited { font-size: 11px; color: var(--faint); }
+.bbs-remove {
+  border: 0; background: none; padding: 0 2px; font-size: 12px; color: var(--faint); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.bbs-remove:hover { color: var(--closing); }
+/* 「チェーンの記録」 next to the time: the record on the chain's explorer (a new tab). */
+.bbs-record { font-size: 12px; color: var(--faint); text-decoration: underline; text-underline-offset: 2px; }
+.bbs-record:hover { color: inherit; }
+.bbs-remove:disabled { opacity: .5; cursor: not-allowed; }
+.bbs-text { margin: 6px 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; transition: font-size .2s; }
+.bbs-text.deleted { color: var(--faint); font-style: italic; }
+/* Heat: the ❤ count of a comment (bbs-data.mjs heatTier, steps 1 / 3 / 5 / 10 / 20). */
+.heat-0 { font-size: 15px; color: var(--ink-soft); }
+.heat-1 { font-size: 15px; color: var(--ink); }
+.heat-2 { font-size: 17px; color: var(--ink); font-weight: 600; }
+.heat-3 { font-size: 19px; color: var(--heat-3); font-weight: 700; line-height: 1.55; }
+.heat-4 { font-size: 22px; color: var(--heat-4); font-weight: 800; line-height: 1.5; }
+.heat-5 { font-size: 26px; color: var(--heat-5); font-weight: 900; line-height: 1.45; letter-spacing: -.01em; }
+.bbs-anchor {
+  color: var(--link); text-decoration: none; font-weight: 600; font-size: .95em;
+  font-family: "Space Mono", ui-monospace, monospace; letter-spacing: -.02em;
+}
+.bbs-anchor:hover { text-decoration: underline; }
+.bbs-anchor.other { font-family: inherit; }
+.bbs-comment-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.bbs-backlinks { font-size: 12px; color: var(--muted); }
+.bbs-backlinks .bbs-anchor { font-size: 12px; margin-left: 4px; }
+.bbs-votes { margin-left: auto; display: flex; gap: 6px; }
+/* ガルちゃん形式: two pills side by side, the count beside each mark. */
+.bbs-vote {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 64px; justify-content: center;
+  border: 1.5px solid var(--line); background: var(--page); color: var(--muted);
+  border-radius: 999px; padding: 2px 12px; font-size: 14px; cursor: pointer; line-height: 1.6;
+}
+.bbs-vote b { font-size: 13px; }
+.bbs-vote.like:hover:not(:disabled), .bbs-vote.like[aria-pressed="true"] { border-color: var(--like); color: var(--like); background: var(--like-bg); }
+.bbs-vote.bad:hover:not(:disabled), .bbs-vote.bad[aria-pressed="true"] { border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
+.bbs-vote:disabled { opacity: .45; cursor: not-allowed; }
+.bbs-vote .mark { font-size: 15px; filter: saturate(1.1); }
+/* The heart is always in colour, like 👎 (2026-12-05): red where it shows as a text glyph. */
+.bbs-vote.like .mark { color: var(--like); }
+
+.bbs-closing { background: var(--surface); border-radius: 10px; border-bottom: 0; margin-top: 10px; padding: 14px; }
+.bbs-closing .bbs-name { color: var(--closing); }
+.bbs-closing .bbs-text { color: var(--ink); font-weight: 600; }
+.bbs-overflow { color: var(--muted); font-size: 12px; margin: 8px 6px; }
+
+/* Post boxes. */
+.bbs-form {
+  margin-top: 20px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+}
+.bbs-form h2 { margin: 0 0 8px; font-size: 15px; }
+.bbs-form label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin: 8px 0 4px; }
+.bbs-form textarea, .bbs-form input[type="text"] {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+  background: var(--page); color: var(--ink); font: inherit; resize: vertical;
+}
+.bbs-form textarea { min-height: 96px; }
+.bbs-form-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.bbs-form-bar .grow { flex: 1; }
+.bbs-counter { font-size: 12px; color: var(--muted); font-family: "Space Mono", ui-monospace, monospace; }
+.bbs-counter.over { color: var(--closing); font-weight: 700; }
+.bbs-hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.bbs-hint code { font-family: "Space Mono", ui-monospace, monospace; background: var(--page); padding: 0 4px; border-radius: 4px; }
+.bbs-problem { color: var(--closing); font-size: 12px; font-weight: 600; }
+
+/* 「42GRAM に投稿する」 (after writing on the board). */
+.bbs-share {
+  width: min(520px, calc(100vw - 24px)); border: 0; border-radius: 16px; padding: 18px 20px 16px;
+  background: var(--page); color: var(--ink); box-shadow: 0 20px 60px rgba(15, 20, 25, .3);
+}
+.bbs-share::backdrop { background: rgba(15, 20, 25, .45); }
+.bbs-share h2 { margin: 0 0 4px; font-size: 18px; }
+.bbs-share-lead { margin: 0 0 10px; font-size: 14px; color: var(--ink-soft); }
+.bbs-share textarea {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-height: 110px;
+  background: var(--surface); color: var(--ink); font: inherit; resize: vertical;
+}
+.bbs-share-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.bbs-share-actions .grow { flex: 1; }
+.bbs-share-skip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); cursor: pointer; min-height: 44px; }
+.bbs-share-skip input { width: 18px; height: 18px; margin: 0; accent-color: var(--navy); }
+[data-theme="night"] .bbs-share-skip input { accent-color: var(--accent); }
+.bbs-share-actions .bbs-button { min-width: 112px; }
+
+/* Photos in a comment: as 42GRAM's (1 large, 2 – 4 in a grid; each opens full size). */
+.bbs-media {
+  display: grid; gap: 4px; margin: 8px 0 4px; max-width: 520px;
+  border-radius: 14px; overflow: hidden; border: 1px solid var(--line);
+}
+.bbs-media.count-2, .bbs-media.count-3, .bbs-media.count-4 { grid-template-columns: 1fr 1fr; }
+.bbs-media.count-3 .bbs-media-frame:first-child { grid-row: span 2; }
+.bbs-media-frame { display: block; background: var(--surface); min-height: 0; }
+.bbs-media-frame img { display: block; width: 100%; height: 100%; max-height: 380px; object-fit: cover; }
+.bbs-media.count-1 .bbs-media-frame img { max-height: 420px; object-fit: contain; background: var(--surface); }
+.bbs-media.count-2 img, .bbs-media.count-3 img, .bbs-media.count-4 img { aspect-ratio: 1 / 1; max-height: 240px; }
+.bbs-media.count-3 .bbs-media-frame:first-child img { aspect-ratio: auto; max-height: none; }
+.bbs-media.small { max-width: 280px; }
+.bbs-media.small img { max-height: 140px !important; }
+.bbs-media-missing { display: block; padding: 18px 10px; font-size: 12px; color: var(--muted); background: var(--surface); text-align: center; }
+
+/* Photos picked for a post box. */
+.bbs-photos { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bbs-photo-bar { display: flex; align-items: center; gap: 6px; }
+.bbs-photo-add {
+  border: 1.5px solid var(--line); background: var(--page); color: var(--ink); border-radius: 999px;
+  padding: 4px 12px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 32px;
+}
+.bbs-photo-add:hover:not(:disabled) { border-color: var(--ink-soft); }
+.bbs-photo-add:disabled { opacity: .45; cursor: not-allowed; }
+.bbs-photo-list { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.bbs-photo-item { position: relative; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--page); }
+.bbs-photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bbs-photo-remove {
+  position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; border: 0;
+  background: rgba(15, 20, 25, .75); color: #fff; font-size: 13px; line-height: 20px; padding: 0; cursor: pointer;
+}
+.bbs-share-photos { min-height: 36px; margin-top: 6px; }
+/* A part of the window that is not used now (「写真 0 枚も付ける」 with no photos): its display: flex does not show it. */
+.bbs-share [hidden] { display: none !important; }
+
+/* The preview of an anchor's comment (hover or focus on >>N). */
+.bbs-pop {
+  position: absolute; z-index: 40; max-width: min(560px, calc(100vw - 24px));
+  background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15, 20, 25, .18); padding: 10px 14px; font-size: 14px;
+}
+.bbs-pop .bbs-text { font-size: 14px !important; }
+.bbs-foot { margin-top: 40px; color: var(--faint); font-size: 12px; text-align: center; }
+.bbs-foot a { color: inherit; }
+.bbs-foot p { margin: 8px 0 0; }
+/* 表示言語 (shared with 42GRAM's 設定). */
+.bbs-lang { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.bbs-lang select {
+  font: inherit; color: var(--ink); background: var(--page); border: 1.5px solid var(--line); border-radius: 999px;
+  padding: 4px 10px; min-height: 32px; cursor: pointer;
+}
+.bbs-lang select:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 560px) {
+  .bbs-bar-in { padding: 6px 10px; }
+  .bbs-me { margin-left: 0; width: 100%; }
+  .bbs-main { padding: 12px 10px 100px; }
+  .bbs-topic-row { grid-template-columns: 2em 1fr; }
+  .heat-4 { font-size: 20px; }
+  .heat-5 { font-size: 23px; }
+  .bbs-votes { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bbs-comment.target { animation: none; background: var(--tint); }
+  .bbs-text { transition: none; }
+}
+
+/* 「CAW NAME を切り替える」: 42GRAM's 「CAW NAME でログイン」 (name-views.mjs), in the board's colours. */
+.bbs-login { max-width: 640px; margin: 8px auto 24px; }
+.bbs-back { display: inline-block; margin: 4px 0 10px; color: var(--ink-soft); font-weight: 700; font-size: 14px; text-underline-offset: 3px; }
+.bbs-login .names-view { display: grid; gap: 12px; padding: 20px 20px 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--page); }
+.bbs-login .names-title { margin: 0; font-size: 20px; font-weight: 800; }
+.bbs-login .names-lead { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink-soft); }
+.bbs-login .name-list { border-top: 1px solid var(--line); margin: 0 -20px; }
+.bbs-login .account-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+.bbs-login .account-row.active { background: var(--surface); }
+.bbs-login .name-row-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bbs-login .account-row-text { display: flex; flex-direction: column; min-width: 0; }
+.bbs-login .post-name { font-weight: 800; font-size: 15px; }
+.bbs-login .post-handle { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.bbs-login .name-active { flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: var(--navy); color: var(--accent); font-size: 12px; font-weight: 800; }
+[data-theme="night"] .bbs-login .name-active { background: var(--accent); color: var(--navy); }
+.bbs-login .outline-chip, .bbs-login .outline-button {
+  flex: 0 0 auto; border: 2px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink);
+  padding: 6px 14px; font-size: 13px; font-weight: 800; cursor: pointer; text-decoration: none; text-align: center;
+}
+.bbs-login .outline-chip:hover, .bbs-login .outline-button:hover { background: var(--surface); }
+.bbs-login .names-link { justify-self: start; padding: 7px 16px; font-size: 14px; }
+.bbs-login .post-button {
+  justify-self: start; border: 0; border-radius: 999px; padding: 9px 20px; font-weight: 800; cursor: pointer;
+  background: var(--navy); color: var(--accent); text-decoration: none;
+}
+[data-theme="blue"] .bbs-login .post-button { background: var(--accent); color: #fff; }
+[data-theme="night"] .bbs-login .post-button { background: var(--accent); color: var(--navy); }
+.bbs-login .empty { margin: 0; color: var(--muted); }
+.bbs-login .bbs-hint { margin: 10px 4px 0; }
+.bbs-tile {
+  flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 800; font-size: 16px; color: #fff; background: #6b5bd2;
+}
+.bbs-tile[data-hue="1"] { background: #d9480f; }
+.bbs-tile[data-hue="2"] { background: #2b8a3e; }
+.bbs-tile[data-hue="3"] { background: #1971c2; }
+.bbs-tile[data-hue="4"] { background: #c2255c; }
+.bbs-tile[data-hue="5"] { background: #5c4a1a; }
+@media (max-width: 600px) {
+  .bbs-login .names-view { padding: 16px; }
+  .bbs-login .name-list { margin: 0 -16px; }
+  .bbs-login .account-row { padding: 10px 16px; }
+}
+.bbs-prefs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; }
+
+/* 翻訳 (docs/TRANSLATION.md): the row under a comment, and translated words. */
+.bbs-tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 2px 0 4px; font-size: 12px; color: var(--muted); }
+.bbs-tr-button {
+  border: 0; background: none; padding: 2px 0; color: var(--ink-soft); font: inherit; font-weight: 700; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.bbs-tr-button:hover { color: var(--ink); }
+.bbs-tr-note.error { color: #c0392b; }
+.bbs-text.translated { border-left: 3px solid var(--line); padding-left: 8px; }
+.bbs-topic-head h1.translated, .bbs-topic-title.translated { font-style: normal; }
+.bbs-topic-head .bbs-tr { margin-top: -4px; }
+.bbs-tr-offer:empty { display: none; }
+.bbs-tr-offer { margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.bbs-topic-head > .bbs-chip { margin-top: 8px; }
+.bbs-auto-tr input { margin: 0; }
+
+/* CAW Deposit (2026-12-02): a window on the board, opened from 「Deposit N CAW」 in the bar or from
+   「CAW Deposit」 in a message saying CAW is short. Withdraw stays on 42GRAM. */
+button.bbs-balance {
+  background: none; border: 0; padding: 0; color: inherit; cursor: pointer; font-weight: 600;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+}
+button.bbs-balance:hover { text-decoration-style: solid; }
+.bbs-link-button {
+  background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.bbs-deposit-rows { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 14px; font-size: 14px; }
+.bbs-deposit-rows dt { color: var(--muted); }
+.bbs-deposit-rows dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bbs-deposit-label { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.bbs-deposit input {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+  background: var(--surface); color: var(--ink); font-family: "Space Mono", ui-monospace, monospace; font-size: 16px;
+}
+.bbs-deposit-status { min-height: 1.4em; margin: 10px 0 0; font-size: 13px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.bbs-deposit-status.ok { color: #1d7a3e; }
+.bbs-deposit-status.error { color: var(--closing); font-weight: 600; }
+[data-theme="night"] .bbs-deposit-status.ok { color: #6fd39a; }
+.bbs-deposit-withdraw { font-size: 13px; color: var(--ink-soft); }
+
+/* Under a form's button: how a write started there goes, and where it stopped (2026-12-02). */
+.bbs-progress { margin: 8px 0 0; font-size: 13px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.bbs-progress:empty { display: none; }
+.bbs-progress.ok { color: #1d7a3e; }
+.bbs-progress.error { color: var(--closing); font-weight: 600; }
+[data-theme="night"] .bbs-progress.ok { color: #6fd39a; }
+/* The text being sent is locked meanwhile. */
+.bbs-form input:disabled, .bbs-form textarea:disabled { opacity: .6; cursor: progress; }
+
+/* Pull to refresh (pull-refresh.mjs, 2026-12-02): a round mark that follows the finger at the top. */
+html.pull-refresh-on, html.pull-refresh-on body { overscroll-behavior-y: contain; }
+.pull-refresh {
+  position: fixed; top: 8px; left: 50%; z-index: 60; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--page); color: var(--ink);
+  box-shadow: 0 4px 16px rgba(15, 20, 25, .25); opacity: 0; pointer-events: none;
+  transform: translate(-50%, -60px); transition: opacity .15s;
+}
+.pull-refresh-icon { font-size: 22px; line-height: 1; font-weight: 700; }
+.pull-refresh.ready { box-shadow: 0 4px 16px rgba(15, 20, 25, .25), 0 0 0 3px var(--accent, #f4c430); }
+.pull-refresh.spinning .pull-refresh-icon { animation: pull-refresh-spin .8s linear infinite; }
+@keyframes pull-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pull-refresh.spinning .pull-refresh-icon { animation-duration: 2.4s; } }
+
+/* A range anchor's pop-up (>>2-6): the comments one after another, and how many more. */
+.bbs-pop .bbs-comment + .bbs-comment { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.bbs-pop-more { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.bbs-pop { max-height: min(70vh, 640px); overflow-y: auto; }
+
+/* メンション: an @CAW NAME in a comment opens its 42GRAM page (2026-12-09). */
+.bbs-mention { color: var(--link, #1660c9); text-decoration: none; }
+.bbs-mention:hover, .bbs-mention:focus-visible { text-decoration: underline; }
+/* Web addresses in comments (post-links.mjs, 2026-12-09): shown in full; another site's carries ↗ and asks first. */
+.post-url { color: var(--link, #1660c9); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.post-url.external::after { content: " ↗"; }

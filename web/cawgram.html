@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja" data-theme="day"
+  data-id-state="https://idgram-indexer.infiniterade42.workers.dev/api/names-v4/idgram-state"
+  data-ql1="https://cawgram-ql1.infiniterade42.workers.dev/api/ql1/">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fac237" />
+    <meta name="description" content="CAWGRAM — 42 Chainと QL1 の CAW の投稿を、1つのタイムラインで見る画面（見るだけ）" />
+    <title>CAWGRAM｜42 Chain と QL1 の CAW を見る</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">メインへ移動</a>
+    <div class="shell">
+      <header class="rail">
+        <a href="#/" class="wordmark" aria-label="CAWGRAM ホーム">CAWGRAM</a>
+        <p class="rail-tagline">42 Chain と QL1 の CAW を見る（見るだけ）</p>
+        <nav class="rail-nav" aria-label="メニュー">
+          <a class="rail-link" data-nav="home" href="#/"><span class="label">ホーム</span></a>
+          <a class="rail-link" data-nav="search" href="#/search"><span class="label">検索</span></a>
+          <a class="rail-link" data-nav="about" href="#about"><span class="label">説明</span></a>
+        </nav>
+        <div class="rail-foot">
+          <p class="network-chip"><span class="state-dot live" aria-hidden="true"></span>42 Chain・QL1</p>
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">夜の配色</button>
+          <p class="manifesto-credit">Built on the CAW manifesto · <a href="https://caw.is/" target="_blank" rel="noopener noreferrer">caw.is</a></p>
+        </div>
+      </header>
+
+      <main id="main" tabindex="-1" data-view="home">
+        <div class="main-head">
+          <div class="cg-head-row">
+            <h1 id="view-title">ホーム</h1>
+            <button id="refresh-btn" class="outline-chip" type="button" aria-label="読み込み直す">更新</button>
+          </div>
+          <div class="filters cg-tabs" id="home-tabs" role="group" aria-label="チェーンの絞り込み">
+            <a class="filter selected" data-tab="all" href="#/" aria-current="page">すべて</a>
+            <a class="filter" data-tab="ID" href="#/?tab=ID">42</a>
+            <a class="filter" data-tab="QL1" href="#/?tab=QL1">QL1</a>
+          </div>
+        </div>
+        <form id="search-form" class="cg-search" role="search" hidden>
+          <label class="sr-only" for="search-input">本文や名前で探す</label>
+          <input id="search-input" type="search" maxlength="100" placeholder="本文や名前で探す" autocomplete="off" />
+          <button class="outline-chip" type="submit">探す</button>
+        </form>
+        <div id="view-top"></div>
+        <p id="sources" class="status cg-sources" role="status" aria-live="polite">読み込んでいます…</p>
+        <section id="feed" class="feed" aria-label="投稿一覧"></section>
+        <div class="cg-more"><button id="more-btn" class="outline-chip" type="button" hidden>もっと見る</button></div>
+      </main>
+
+      <aside class="side" aria-label="CAWGRAM について">
+        <section id="about" class="about">
+          <h2>CAWGRAM について</h2>
+          <p>42 Chainと QL1 にある CAW の投稿を、新しい順に1つのタイムラインに並べます。見るだけの画面で、ウォレットの接続も署名もしません。</p>
+          <ul class="about-list">
+            <li><b>@名前@42Chain</b> は 42 Chain の名前、<b>@名前@QL1</b> は QL1 の名前です。同じ名前でも別の人です。</li>
+            <li>いいね・ReCAW・返信は、同じチェーンの投稿にだけ付きます。</li>
+            <li>42 Chain 側は、いまは 42GRAM の試験（testCAW）の投稿です。</li>
+          </ul>
+          <details>
+            <summary>書きたいとき</summary>
+            <p>QL1 で書くには <a href="https://ql1-infinite42-guppy-histoire.github.io/caw-social-ql1/" target="_blank" rel="noopener noreferrer">CAW SocialFi（QL1）</a> を使います。42 Chain で書く画面（42GRAM）は準備中です。</p>
+          </details>
+          <details>
+            <summary>どこから読んでいるか</summary>
+            <p>42 Chain は 42GRAM の Indexer、QL1 は CAWGRAM の QL1 Indexer が、チェーンの記録を読んでいます。QL1 の記録の読み方は、コミュニティの <a href="https://github.com/QL1-Infinite42-Guppy-Histoire/caw-social-ql1" target="_blank" rel="noopener noreferrer">CAW SocialFi（MIT）</a> の解析を参考にしました。</p>
+            <p>QL1 の 2026 年 2 月ごろまでのいいねは、どの投稿へのものか記録されていないため、数に入りません（チェーン上の数え方と同じです）。</p>
+          </details>
+        </section>
+      </aside>
+    </div>
+    <script type="module" src="/src/cawgram-entry.mjs"></script>
+  </body>
+</html>

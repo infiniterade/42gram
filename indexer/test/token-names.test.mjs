@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Interface } from 'ethers';
+import { createNameResolver, nameFromTokenUri } from '../real-post-trial/token-names.mjs';
+
+const NFT = '0x2B8878725CC7906FADb40D315A97B68C4AF95040';
+const ref = (id, nft = NFT, chain = 421018) => `cawdbp:eip155:${chain}:${nft.toLowerCase()}:${id}`;
+const abi = new Interface(['function tokenURI(uint256 tokenId) view returns (string)']);
+const inline = (value) => 'data:application/json;base64,' + Buffer.from(JSON.stringify(value)).toString('base64');
+const encode = (uri) => abi.encodeFunctionResult('tokenURI', [uri]);
+
+test('reads the name from an inline JSON tokenURI and nothing else', () => {
+  assert.equal(nameFromTokenUri(inline({ name: 'mineoshi', description: 'x', image: 'data:image/svg+xml;base64,AAAA' })), 'mineoshi');
+  assert.equal(nameFromTokenUri(inline({ name: '42' })), '42');
+  assert.equal(nameFromTokenUri('data:application/json,' + encodeURIComponent('{"name":"caw"}')), 'caw');
+  assert.equal(nameFromTokenUri('data:application/json;utf8,' + encodeURIComponent('{"name":"x"}')), 'x');
+  // Not an inline document: never followed.
+  for (const uri of ['https://example.invalid/2.json', 'ipfs://bafy/2', 'data:text/html;base64,PGI+', '', null, 42]) {
+    assert.equal(nameFromTokenUri(uri), null);
+  }
+  // Names that could mislead on screen are not shown.
+  // caw.is names are 1–255 characters (CawNamesV2).
+  assert.equal(nameFromTokenUri(inline({ name: 'a'.repeat(255) })), 'a'.repeat(255));
+  for (const name of ['Mineoshi', 'mine oshi', 'a'.repeat(256), '', '<b>x</b>', 'ｍｉｎｅ', 7, null, { a: 1 }]) {
+    assert.equal(nameFromTokenUri(inline({ name })), null);
+  }
+  assert.equal(nameFromTokenUri('data:application/json;base64,' + Buffer.from('not json').toString('base64')), null);
+  assert.equal(nameFromTokenUri('data:application/json;base64,!!!'), null);
+  assert.equal(nameFromTokenUri(inline({ name: 'a' }) + 'x'.repeat(200_000)), null);
+});
+
+test('resolves names by read-only tokenURI calls to the configured collection', async () => {
+  const calls = [];
+  const names = { 1: 'elon', 2: 'mineoshi', 3: 'caw' };
+  const rpc = async (method, params) => {
+    calls.push([method, params]);
+    const id = Number(abi.decodeFunctionData('tokenURI', params[0].data)[0]);
+    return encode(inline({ name: names[id] }));
+  };
+  const resolve = createNameResolver({ rpc, chainId: 421018, collection: NFT });
+  const transfers = [{ accountRef: ref(2) }, { accountRef: ref(1) }, { accountRef: ref(2) }, { accountRef: ref(3) },
+    { accountRef: ref(9, '0x' + '11'.repeat(20)) }, { accountRef: ref(4, NFT, 31337) }, { accountRef: 'junk' }, null];
+  assert.deepEqual(await resolve(transfers), { [ref(2)]: 'mineoshi', [ref(1)]: 'elon', [ref(3)]: 'caw' });
+  assert.equal(calls.length, 3);
+  for (const [method, params] of calls) {
+    assert.equal(method, 'eth_call');
+    assert.equal(params[0].to, NFT);
+    assert.deepEqual(Object.keys(params[0]), ['to', 'data']);
+    assert.equal(params[1], 'latest');
+  }
+  // Answers are remembered for a while.
+  await resolve(transfers);
+  assert.equal(calls.length, 3);
+});
+
+test('a failed or unusable lookup shows no name and is tried again', async () => {
+  let down = true, clock = 0;
+  const rpc = async (method, params) => {
+    const id = Number(abi.decodeFunctionData('tokenURI', params[0].data)[0]);
+    if (id === 1 && down) throw new Error('offline');
+    if (id === 3) return encode('https://example.invalid/3.json');
+    if (id === 4) return '0x';
+    return encode(inline({ name: 'name' + id }));
+  };
+  const resolve = createNameResolver({ rpc, chainId: 421018, collection: NFT, now: () => clock, ttl: 1000 });
+  const transfers = [1, 2, 3, 4].map((id) => ({ accountRef: ref(id) }));
+  assert.deepEqual(await resolve(transfers), { [ref(2)]: 'name2' });
+  down = false;
+  assert.deepEqual(await resolve(transfers), { [ref(1)]: 'name1', [ref(2)]: 'name2' });
+  // After the keeping time, a failure keeps the earlier answer.
+  clock = 5000; down = true;
+  assert.deepEqual(await resolve(transfers), { [ref(1)]: 'name1', [ref(2)]: 'name2' });
+});
+
+test('a name claimed by two accounts is shown for neither', async () => {
+  const rpc = async (method, params) => {
+    const id = Number(abi.decodeFunctionData('tokenURI', params[0].data)[0]);
+    return encode(inline({ name: id === 3 ? 'caw' : 'elon' }));
+  };
+  const resolve = createNameResolver({ rpc, chainId: 421018, collection: NFT });
+  assert.deepEqual(await resolve([1, 2, 3].map((id) => ({ accountRef: ref(id) }))), { [ref(3)]: 'caw' });
+});
+
+test('does not wait for a slow source; the answer arrives on a later request', async () => {
+  let release;
+  const gate = new Promise((done) => { release = done; });
+  const rpc = async () => { await gate; return encode(inline({ name: 'slow' })); };
+  const resolve = createNameResolver({ rpc, chainId: 421018, collection: NFT, wait: 20 });
+  assert.deepEqual(await resolve([{ accountRef: ref(1) }]), {});
+  release();
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual(await resolve([{ accountRef: ref(1) }]), { [ref(1)]: 'slow' });
+});

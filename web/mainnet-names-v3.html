@@ -1,0 +1,140 @@
+<!doctype html>
+<html class="side-drawer" lang="ja" data-theme="day" data-mode="names-v3" data-i18n>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fac237" />
+    <meta name="description" content="42GRAM — 署名だけで記録できる（バリデーターが送る）Anchor V3 の試験画面。このパソコンだけで使います" />
+    <title>42GRAM｜CAW NAME TEST（バリデーター方式の試験）</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">メインへ移動</a>
+    <div class="shell">
+      <header class="rail">
+        <button id="side-open" class="side-open" type="button" aria-label="メニューを開く（CAW NAME・ウォレット・Deposit・ミント）" aria-controls="side-panel" aria-expanded="false"><span class="tile" aria-hidden="true">あ</span></button>
+        <a href="#/" class="wordmark" aria-label="42GRAM ホーム">42GRAM</a>
+        <p class="rail-tagline">CAW NAME TEST（バリデーター方式の試験）</p>
+        <p class="rail-tagline"><a href="/idgram-test/">これまでの試験画面へ</a>　<a href="/names/">名前の画面へ</a></p>
+        <nav class="rail-nav" aria-label="メニュー">
+          <a class="rail-link" data-nav="home" href="#/"><span class="label">ホーム</span></a>
+          <a class="rail-link" data-nav="search" href="#/search"><span class="label">検索</span></a>
+          <a class="rail-link" data-nav="notifications" href="#/notifications"><span class="label">通知</span><span class="nav-badge" id="notification-badge" hidden></span></a>
+          <a class="rail-link" data-nav="bookmarks" href="#/bookmarks"><span class="label">ブックマーク</span></a>
+          <a class="rail-link" data-nav="account" id="nav-profile" href="#/"><span class="label">プロフィール</span></a>
+          <a class="rail-link" data-nav="settings" href="#/settings"><span class="label">設定</span></a>
+        </nav>
+        <button id="rail-post" class="rail-post write-only" type="button" aria-label="投稿する" aria-haspopup="dialog"><span class="label">投稿</span></button>
+        <div class="rail-foot">
+          <p class="network-chip"><span class="state-dot live" aria-hidden="true"></span>42 Chain（421018）・CAW NAME TEST・バリデーター方式</p>
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">夜の配色</button>
+          <p class="manifesto-credit">Built on the CAW manifesto · <a href="https://caw.is/" target="_blank" rel="noopener noreferrer">caw.is</a></p>
+        </div>
+      </header>
+
+      <main id="main" tabindex="-1" data-view="home">
+        <div class="main-head main-head-row">
+          <h1 id="view-title">ホーム</h1>
+          <button id="refresh-btn" class="outline-chip" type="button" aria-label="タイムラインを読み込み直す">更新</button>
+        </div>
+        <div id="view-top"></div>
+        <div id="home-top">
+        <p class="demo-notice warn"><strong>バリデーター方式（Anchor V3）</strong> 投稿・返信・いいね・ReCAW・フォロー・編集・削除宣言は、MetaMask で<strong>署名するだけ</strong>です。署名した記録はバリデーターがまとめてチェーンに送り、手数料（42）はバリデーターが払います。記録はあとから消せません。バリデーターが送るまでの間は「送信待ち」と表示され、その間は次の記録を止めます。急ぐときは「自分で送る」で、あなたのウォレットから送ることもできます（そのときの手数料はあなたが払います）。名前は CAW NAME TEST の NFT に書かれているもので、チェーンの最終確定は未確認です。</p>
+        <div id="pending-box" class="pending-box" hidden><p>前の記録の結果を確認するまで（送信待ち）、新しい記録は止めています。再送しないでください。</p><p id="pending-deadline" class="pending-deadline" hidden></p><button type="button" class="outline-button" id="check-pending-btn">前の送信結果を確認</button> <button type="button" class="outline-button" id="send-own-btn" hidden>自分で送る</button> <button type="button" class="outline-button" id="cancel-pending-btn" hidden>送るのをやめる</button></div>
+
+        <section class="composer write-only" aria-label="投稿する">
+          <div id="compose-avatar" class="tile" aria-hidden="true">あ</div>
+          <div class="compose-body">
+            <p class="compose-owner"><strong id="compose-owner">NFT #123</strong> <span class="muted" id="compose-subtitle">所有者のウォレットを接続してください</span></p>
+            <label class="sr-only" for="post-text">投稿内容</label>
+            <textarea id="post-text" rows="2" placeholder="いま、どうしてる？" maxlength="420"></textarea>
+            <input id="media-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+            <ul id="media-list" class="media-list"></ul>
+            <div class="compose-bar">
+              <button id="media-toggle" type="button" class="tool-button" title="写真を追加（4枚まで）">画像</button>
+              <span id="char-count" class="char-count">0 / 420</span>
+              <button id="publish-btn" class="post-button" type="button" disabled>投稿する</button>
+            </div>
+            <p class="compose-hint">署名だけで記録できます（手数料はバリデーターが払います）。記録はあとから消せません。</p>
+          </div>
+        </section>
+        </div>
+        <p id="activity-status" role="status" aria-live="polite" class="status">保存済みの記録を読み込んでいます…</p>
+
+        <div class="feed-meta feed-meta-row" id="feed-meta"><h2 id="feed-title">公開投稿</h2><span class="muted" id="post-count">—</span></div>
+        <section id="feed" class="feed" aria-label="投稿一覧">
+          <p class="empty">記録を読み込んでいます…</p>
+        </section>
+      </main>
+
+      <aside class="side" id="side-panel" aria-label="NFTアカウントとインデクサーの状態">
+        <section id="account" class="profile-panel" aria-labelledby="profile-display-name">
+          <div class="profile-top">
+            <a id="profile-tile-link" class="tile tile-large profile-tile" href="#/" aria-label="自分のページ（投稿の一覧）">
+              <img id="profile-avatar-img" alt="" referrerpolicy="no-referrer" hidden />
+              <span id="profile-art-mark" aria-hidden="true">あ</span>
+            </a>
+            <div>
+              <h2 id="profile-display-name" class="profile-name">CAW NAME TEST</h2>
+              <p class="muted"><span id="profile-token" class="handle">—</span> <span id="profile-kind" class="small">CAW NAME TEST</span></p>
+            </div>
+          </div>
+          <p id="profile-bio" class="profile-bio" hidden></p>
+          <p class="follow-summary"><a id="following-link" class="follow-count" href="#/"><b id="following-count">—</b> フォロー中</a><a id="follower-link" class="follow-count" href="#/"><b id="follower-count">—</b> フォロワー</a></p>
+          <p class="wallet-line write-only">ウォレット <span id="wallet-label" class="handle">未接続</span></p>
+          <button type="button" class="post-button wide write-only" id="test-account-btn" hidden>試験用アカウントでつなぐ</button>
+          <button type="button" class="post-button wide write-only" id="connect-btn">ウォレットをつなぐ</button>
+          <button type="button" class="outline-button write-only" id="network-btn">42 Chainに切り替える</button>
+          <button type="button" class="outline-button write-only" id="profile-edit-btn" hidden>プロフィールを編集</button>
+          <p class="names-links write-only"><a href="#/login" id="login-link">名前を切り替える</a><a href="#/mint" id="mint-link">名前をミントする</a></p>
+          <p id="profile-service-note" class="muted small"></p>
+          <div id="profile-form" class="profile-form write-only" hidden>
+            <label class="field">表示名<input id="profile-name" type="text" maxlength="50" autocomplete="off" /></label>
+            <label class="field">自己紹介<textarea id="profile-bio-input" rows="3" maxlength="280"></textarea></label>
+            <div class="field avatar-field">
+              <span>アイコン（任意）</span>
+              <div class="avatar-picker">
+                <span class="tile tile-large" id="avatar-preview" aria-hidden="true">あ</span>
+                <div class="avatar-buttons">
+                  <button id="avatar-upload" type="button" class="outline-chip small-chip">画像をアップロード</button>
+                  <button id="nft-pick" type="button" class="outline-chip small-chip" aria-expanded="false" aria-controls="nft-box">持っているNFTから選ぶ</button>
+                  <button id="avatar-clear" type="button" class="link-button">外す</button>
+                  <input id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                </div>
+              </div>
+              <div id="nft-box" class="nft-box" hidden>
+                <p id="nft-note" class="field-note" role="status"></p>
+                <div id="nft-grid" class="nft-grid" role="group" aria-label="持っているNFT"></div>
+              </div>
+              <details class="nft-manual">
+                <summary>番号を直接入れる</summary>
+                <label class="field">NFTのコントラクト<input id="profile-avatar-contract" type="text" placeholder="0x…" autocomplete="off" spellcheck="false" /></label>
+                <label class="field">トークンID（空欄でアイコンなし）<input id="profile-avatar-token" type="text" inputmode="numeric" placeholder="例：1" autocomplete="off" /></label>
+              </details>
+            </div>
+            <div class="form-actions"><button type="button" class="link-button" id="profile-cancel">やめる</button><button type="button" class="post-button" id="profile-save">保存する</button></div>
+            <p class="muted small">プロフィールは 42GRAM の共有サービスに保存され、ほかの人にも表示されます。チェーンには記録しません。保存するときはウォレットの確認画面が出ます（手数料なし）。アイコンには、画像をアップロードするか、このウォレットが持っている同じチェーンのNFTを選べます。NFTのアイコンは四角、アップロードした画像は丸で表示されます。NFTは手放すと自動で外れます。選ばないときは、名前NFT（CAW NAME）の絵がアイコンになります。</p>
+          </div>
+          <div id="follow-form" class="follow-form write-only" hidden>
+            <label class="field">@CAW NAME か #番号 でフォロー<input id="follow-token" type="text" placeholder="例：@cawfriend / #8" autocomplete="off" spellcheck="false" /></label>
+            <button type="button" class="outline-button" id="follow-btn">フォローする</button>
+          </div>
+        </section>
+
+        <section class="about status-panel" aria-labelledby="indexer-heading">
+          <h2 id="indexer-heading">インデクサーの状態</h2>
+          <dl class="state-rows">
+            <div><dt>読み取ったブロック</dt><dd id="block-label">—</dd></div>
+            <div><dt>Anchor の記録</dt><dd id="anchor-count">—</dd></div>
+            <div><dt>NFT の移転履歴</dt><dd id="transfer-count">—</dd></div>
+            <div><dt>チェーンの確定</dt><dd class="warn-text">未確認</dd></div>
+          </dl>
+          <p id="sync-error" class="sync-error" role="alert" hidden></p>
+          <p class="muted small">CAWDBProtocol（実験版）EIP-712 / DAG-CBOR / STRICT-DA</p>
+        </section>
+        <p class="manifesto-credit side-credit">Built on the CAW manifesto · <a href="https://caw.is/" target="_blank" rel="noopener noreferrer">caw.is</a></p>
+      </aside>
+    </div>
+    <script type="module" src="/src/mainnet-entry.mjs"></script>
+  </body>
+</html>

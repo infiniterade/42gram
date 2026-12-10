@@ -1,0 +1,58 @@
+name: Experimental D1 reader
+
+on:
+  push:
+    paths:
+      - "indexer/cloudflare/**"
+      - "indexer/auth-trial/**"
+      - "indexer/auth-beta/**"
+      - "indexer/package.json"
+      - "web/package.json"
+      - "web/package-lock.json"
+      - ".github/workflows/cloudflare-d1.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths:
+      - "indexer/cloudflare/**"
+      - "indexer/auth-trial/**"
+      - "indexer/auth-beta/**"
+      - "indexer/package.json"
+      - "web/package.json"
+      - "web/package-lock.json"
+      - ".github/workflows/cloudflare-d1.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-d1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install shared dependencies (repository root, shared/)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install locked local test dependencies
+        working-directory: indexer/cloudflare
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Install Indexer test dependencies
+        working-directory: indexer
+        run: npm install --ignore-scripts --no-fund --no-audit --no-save
+      - name: Install locked bundler dependencies
+        working-directory: web
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Test D1 adapter in the local Workers runtime
+        working-directory: indexer/cloudflare
+        run: npm test
+

@@ -1,0 +1,14 @@
+{
+  "name": "@idgram/translator",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "description": "Translates public posts for reading (42GRAM BBS, docs/TRANSLATION.md). Plain Node.js, no packages, no Cloudflare features: runs on any server.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node src/server.mjs translator.json"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

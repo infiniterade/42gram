@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+test/*-preview.png
+dist-trial/
+dist-cawgram/
+dist-cawgram-local/
+dist-production/
+dist-rehearsal/

@@ -1,0 +1,23 @@
+{
+  "CHAIN_ID": "421018",
+  "ANCHOR_VERSION": "4",
+  "ANCHOR_FORMAT": "bound-v1",
+  "ANCHOR_ADDRESS": "__PRODUCTION_ANCHORV4BOUND_ADDRESS__",
+  "COLLECTIONS": "__PRODUCTION_CAWNAMESV2_ADDRESS__",
+  "VALIDATOR_TOKEN_ID": "3",
+  "MIN_TIP_42": "0.0012",
+  "TIP_PER_KB_42": "0.0001",
+  "TIP_FREE_BODY_BYTES": "2048",
+  "CAW_PER_42": "21000000",
+  "ALLOWED_ORIGINS": "https://42g.pages.dev",
+  "RPC_URL": "https://evm-rpc.infinitedrive.xyz",
+  "DAILY_LIMIT_42": "0.1",
+  "MAX_BATCH": "50",
+  "ACCOUNT_DAILY_LIMIT": "300",
+  "MAX_WAITING_PER_NAME": "5",
+  "PORT": "8791",
+  "DATABASE": "validator-production.sqlite",
+  "FLUSH_SECONDS": "10",
+  "SOFT_CAP_CAW_PER_NAME": "100000000",
+  "SOFT_CAP_CAW_TOTAL": "10000000000"
+}

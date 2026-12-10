@@ -1,0 +1,23 @@
+{
+  "name": "@idgram/profiles",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "description": "IDGRAM shared profiles: Cloudflare Worker + D1 (SNS layer, not CAWDBProtocol)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "dev:local": "node scripts/dev-local.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "ethers": "6.17.0",
+    "multiformats": "13.4.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "miniflare": "4.20260730.0"
+  }
+}

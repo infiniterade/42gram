@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本番の投稿コントラクト（AnchorV4Bound）を置く</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#faf8f1;color:#191a2e;margin:0}
+main{max-width:820px;margin:auto;padding:24px}header,section{background:white;border:1px solid #e1ddcf;border-radius:16px;padding:20px;margin-bottom:16px}
+.badge{background:#fac237;padding:6px 10px;border-radius:20px;font-weight:bold}.note{line-height:1.7}.dim{color:#545465}
+button,input{font:inherit;padding:10px;max-width:100%}button:disabled{opacity:.5}
+.warning{background:#fff4d8;padding:14px;border-radius:10px;line-height:1.7}
+ol{list-style:none;padding:0;margin:0}li{padding:12px 0;border-bottom:1px solid #eee9da;display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+li .detail{grid-column:1/-1;font:13px ui-monospace,monospace;color:#545465;overflow-wrap:anywhere}
+li[data-state="done"] .mark{color:#1c6b3a;font-weight:bold}li[data-state="next"]{font-weight:bold}li[data-state="wait"] .mark{color:#8a5a00}
+#confirm-text{white-space:pre-wrap;line-height:1.7;background:#f6f4ec;padding:14px;border-radius:10px;overflow-wrap:anywhere}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold}#status[data-kind="error"]{color:#a32020}#status[data-kind="ok"]{color:#1c6b3a}
+#names-status{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold}#names-status[data-kind="error"]{color:#a32020}#names-status[data-kind="ok"]{color:#1c6b3a}
+#transaction,#account{overflow-wrap:anywhere}
+#top-status{font-weight:bold;min-height:1.5em}#top-status[data-kind="error"]{color:#a32020}#top-status[data-kind="ok"]{color:#1c6b3a}
+textarea{width:100%;box-sizing:border-box;height:220px;font:13px ui-monospace,monospace}
+</style></head><body><main>
+<header><span class="badge">本番の配置（このパソコンだけの画面）</span><h1>本番の投稿コントラクト（AnchorV4Bound）を置く</h1>
+<p class="warning">この画面の操作は、42 Chain の<strong>本番チェーン</strong>に記録されます。手数料（42）がかかり、置いたものは消せません。コントラクトは<strong>監査を受けていません</strong>。送信は、あなたが MetaMask で確認したときだけ行われます。MetaMask で高リスクの警告が出たら、拒否してください。</p>
+<p class="note">置くのは1つだけです。投稿・いいね・ReCAW・フォローのたびに、caw.is と同じ枚数の本物の CAW を名前の残高から払う、新しい投稿コントラクト（RC3：投稿用の鍵つき）です。受け付けるのは、先に置いた本番の名前コントラクト（CawNamesV2）だけです。済んだかどうかは毎回チェーンから読み直して判定するので、途中で画面を閉じても、開き直せば続きから進めます。</p>
+<p class="note"><a href="/place-names/">名前の配置へ</a></p>
+<p><button id="switch-network">42 Chainに切り替える</button> <button id="connect">ウォレットを接続</button></p>
+<p id="top-status" role="status"></p>
+<p class="dim">つないだウォレット：<span id="account">未接続</span></p>
+<p id="owner-warning" class="warning" hidden>つないだウォレットが持ち主のウォレットではありません。配置の記録を予定と揃えるため、この画面は持ち主のウォレット以外では送信できません。</p></header>
+<section><h2>名前コントラクトの住所</h2>
+<p><label>名前配置ページの「記録」にある namesV2 の住所（0x…。秘密鍵ではありません）<br><input id="names-address" size="46" spellcheck="false" autocomplete="off"></label></p>
+<p id="names-status" role="status">ウォレットを接続すると、住所の確認が始まります。</p>
+<p class="note">住所だけでは受け付けません。名前配置ページの「記録」と結び付き、ランチャーがその名前を作ったことがチェーンで確かめられたものだけを受け付けます。名前の配置を別のパソコンでした場合は、ここに「記録」を取り込んでください。</p>
+<textarea id="names-record" placeholder="名前配置ページの「記録」をここに貼る"></textarea>
+<p><button id="import-names-record">記録を取り込む</button></p></section>
+<section><h2>手順</h2><ol id="steps">
+<li id="step-anchor"><span>Anchor（RC3）の投稿コントラクトを置く</span><span class="mark"></span><span class="detail"></span></li>
+</ol></section>
+<section><h2>次にやること</h2>
+<p id="confirm-text">ウォレットを接続すると、内容が表示されます。</p>
+<p><label><input type="checkbox" id="ack" disabled> 本番チェーンに記録が残り、手数料がかかり、消せないことを確認しました</label></p>
+<p><button id="go" disabled>MetaMaskで確認する</button></p>
+<p><button id="check">状態を確認</button> <span class="dim">チェーンを読み直します。何も送信しません。送信のあとに画面が止まったときも、これを押してください。</span></p>
+<p id="status" role="status">「ウォレットを接続」を押してください。</p><p id="transaction"></p></section>
+<section id="record-box" hidden><h2>記録</h2>
+<p class="dim">置いたコントラクトの場所です。秘密の情報は含まれません。コピーして保存してください。</p>
+<textarea id="record" readonly></textarea><p><button id="copy-record">記録をコピー</button></p></section>
+</main><script type="module" src="/place-anchor.js"></script></body></html>

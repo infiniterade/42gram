@@ -1,0 +1,14 @@
+[Unit]
+Description=Check CAWDBP experimental local API freshness
+
+[Service]
+Type=oneshot
+User=cawdbp
+Group=cawdbp
+WorkingDirectory=/opt/cawdbp/indexer
+EnvironmentFile=/etc/cawdbp/indexer.env
+ExecStart=/usr/bin/env node /opt/cawdbp/indexer/scripts/monitor-health.mjs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

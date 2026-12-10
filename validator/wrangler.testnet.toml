@@ -1,0 +1,61 @@
+# 42GRAM CAW Social validator Worker — the public testnet (42 Chain Testnet, docs/TESTNET.md):
+# AnchorV4Bound RC2 (bound-v3, posting keys) with the testnet's testCAW. The same Worker code
+# as wrangler.rehearsal.toml, with its own name, D1, page and contracts. Replace every
+# __TESTNET_...__ with the placement pages' records, then:
+#   npx wrangler d1 create idgram-validator-testnet
+#   (write its database_id below)
+#   npx wrangler deploy -c wrangler.testnet.toml
+# No secrets here. The wallet key is set once by the owner, after the first deploy,
+# straight from its file (never through the screen or chat):
+#   (Get-Content $HOME\idgram-validator\validator-key-testnet.txt) | npx wrangler secret put VALIDATOR_PRIVATE_KEY -c wrangler.testnet.toml
+# Its own wallet (node real-post-trial/new-validator-wallet.mjs testnet), with TEST42 from the
+# testnet's faucet for gas.
+name = "idgram-validator-testnet"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`, e2e/anvil-v4.mjs)
+# and uploaded exactly as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-validator-testnet"
+database_id = "7049cfa5-9b86-4a84-b106-91ffc9e3f788"
+
+# Once a minute; each run keeps sending for about 50 seconds (CRON_SECONDS).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+CHAIN_ID = "421018001"
+ANCHOR_VERSION = "4"
+ANCHOR_FORMAT = "bound-v3"
+ANCHOR_ADDRESS = "0xc486Cb8AAd8122e9062bDAFcaDDb85e5A0f86B8A"
+# Name NFT contracts whose owners may post: the testnet CawNamesV2 only.
+COLLECTIONS = "0x685D8CfAE1c6205F117569941c144454b6733eeB"
+# The validator's own name (tips go there): @42gramsender, #3 (made at placement by the launcher,
+# as in production), moved from the testnet owner to the testnet validator wallet.
+VALIDATOR_TOKEN_ID = "3"
+# Each event must tip at least MIN_TIP_42 worth of CAW at CAW_PER_42 CAW per 42. The same as
+# production (25,200 testCAW a record), so the testnet shows what posting will cost.
+MIN_TIP_42 = "0.0012"
+# Larger events cost more to send: TIP_PER_KB_42 more for every started 1,024 bytes
+# of body beyond TIP_FREE_BODY_BYTES (shared/tip-size.mjs).
+TIP_PER_KB_42 = "0.0001"
+TIP_FREE_BODY_BYTES = "2048"
+CAW_PER_42 = "21000000"
+# Pages that may hand events over from the browser: the testnet site only (and its copy on the owner's PC, port 8798).
+ALLOWED_ORIGINS = "https://42g-testnet.pages.dev,http://127.0.0.1:8798"
+RPC_URL = "https://evm-rpc-testnet.infinitedrive.xyz"
+# The most TEST42 the validator may spend on gas in one UTC day (gas is free on the testnet).
+DAILY_LIMIT_42 = "5"
+# Items per transaction: 1 to 50 (the Bound anchor's limit; the validator refuses other values).
+MAX_BATCH = "50"
+# Per name: events per UTC day, and events waiting at the same time.
+ACCOUNT_DAILY_LIMIT = "300"
+MAX_WAITING_PER_NAME = "5"
+CRON_SECONDS = "50"

@@ -1,0 +1,24 @@
+{
+  "name": "@idgram/validator",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "description": "IDGRAM validator: sends owner-signed events to CAWDBPAnchorV3 in batches and pays the gas",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "start": "node src/server.mjs",
+    "test:e2e-v4": "node e2e/anvil-v4.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@ipld/dag-cbor": "9.2.7",
+    "ethers": "6.17.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "miniflare": "4.20260730.0"
+  }
+}

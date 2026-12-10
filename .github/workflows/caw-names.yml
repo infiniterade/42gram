@@ -1,0 +1,126 @@
+name: CAW names on Anvil
+
+on:
+  push:
+    paths:
+      - "src/CawNames.sol"
+      - "src/CAWDBPAnchorV2.sol"
+      - "test/mocks/MockCAW.sol"
+      - "indexer/**"
+      - "web/src/**"
+      - "profiles/**"
+      - "test/mocks/**"
+      - ".github/workflows/caw-names.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths:
+      - "src/CawNames.sol"
+      - "src/CAWDBPAnchorV2.sol"
+      - "test/mocks/MockCAW.sol"
+      - "indexer/**"
+      - "web/src/**"
+      - "profiles/**"
+      - "test/mocks/**"
+      - ".github/workflows/caw-names.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  names-e2e:
+    name: Mint names by burning CAW, post as names, shared profiles with NFT icons
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pinned dependencies
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.8.7
+      - name: Install Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install shared dependencies (repository root, shared/)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile CawNames, mock CAW and Anchor V2
+        run: forge build
+      - name: Install Indexer dependencies
+        working-directory: indexer
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save
+      - name: Install browser SDK dependencies
+        working-directory: web
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save
+      - name: Install locked profile Worker dependencies
+        working-directory: profiles
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Profile Worker tests in the local Workers runtime
+        working-directory: profiles
+        run: npm test
+      - name: Start disposable Anvil EVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 --hardfork cancun > "$RUNNER_TEMP/cawdbp-names-anvil.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 -H 'Content-Type: application/json' \
+              --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' \
+              http://127.0.0.1:8545 | grep -q '"result":"0x7a69"'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/cawdbp-names-anvil.log"
+          exit 1
+      - name: Deploy mock CAW, CawNames and Anchor V2; mint two names
+        working-directory: indexer
+        run: npm run deploy:local:names
+      - name: Start read-only localhost Indexer bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          node indexer/src/local-dev-server.mjs > "$RUNNER_TEMP/cawdbp-names-indexer.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8787/v1/local/state > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/cawdbp-names-indexer.log"
+          exit 1
+      - name: Start the local profile Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd profiles && npm run dev:local > "$RUNNER_TEMP/cawdbp-profiles.log" 2>&1 &)
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8788/health > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/cawdbp-profiles.log"
+          exit 1
+      - name: Post, like, reCAW, follow and transfer a name
+        working-directory: indexer
+        run: node e2e/local-names.mjs
+      - name: Signed shared profiles with NFT icons
+        working-directory: profiles
+        run: node e2e/local-profiles.mjs
+      - name: Show logs on failure
+        if: failure()
+        shell: bash
+        run: |
+          cat "$RUNNER_TEMP/cawdbp-names-anvil.log" || true
+          cat "$RUNNER_TEMP/cawdbp-names-indexer.log" || true
+          cat "$RUNNER_TEMP/cawdbp-profiles.log" || true

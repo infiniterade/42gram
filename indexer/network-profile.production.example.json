@@ -1,0 +1,20 @@
+{
+  "chainId": 421018,
+  "anchorVersion": 4,
+  "anchorFormat": "bound-v1",
+  "genesisBlockHash": "0xcdf6d330ca32a6e9d7597c5cf220d77993793a6ea4bc0d8f723ec71f958741ea",
+  "anchorAddress": "__PRODUCTION_ANCHORV4BOUND_ADDRESS__",
+  "anchorDeploymentBlock": "__PRODUCTION_ANCHORV4BOUND_DEPLOYMENT_BLOCK__",
+  "anchorRuntimeCodeHash": "__PRODUCTION_ANCHORV4BOUND_RUNTIME_CODE_HASH__",
+  "collections": [
+    {
+      "address": "__PRODUCTION_CAWNAMESV2_ADDRESS__",
+      "deploymentBlock": "__PRODUCTION_CAWNAMESV2_DEPLOYMENT_BLOCK__",
+      "runtimeCodeHash": "__PRODUCTION_CAWNAMESV2_RUNTIME_CODE_HASH__"
+    }
+  ],
+  "chunkSize": 400,
+  "maxBlockCount": 4000,
+  "confirmations": 0,
+  "tokenAddress": "0xce8aEE7148DaA8943453239C42B7b93f984A49F0"
+}

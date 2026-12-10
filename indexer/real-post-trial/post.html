@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAW NAME TEST で投稿する</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#faf8f1;color:#191a2e;margin:0}
+main{max-width:820px;margin:auto;padding:24px}header,section{background:white;border:1px solid #e1ddcf;border-radius:16px;padding:20px;margin-bottom:16px}
+.badge{background:#fac237;padding:6px 10px;border-radius:20px;font-weight:bold}.note{line-height:1.7}.dim{color:#545465}
+button,select,textarea{font:inherit;padding:10px;max-width:100%}button:disabled{opacity:.5}
+textarea{width:100%;box-sizing:border-box;min-height:120px}
+.warning{background:#fff4d8;padding:14px;border-radius:10px;line-height:1.7}
+#confirm-text{white-space:pre-wrap;line-height:1.7;background:#f6f4ec;padding:14px;border-radius:10px;overflow-wrap:anywhere}
+#status,#top-status{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold;min-height:1.5em}
+#status[data-kind="error"],#top-status[data-kind="error"]{color:#a32020}#status[data-kind="ok"],#top-status[data-kind="ok"]{color:#1c6b3a}
+#transaction,#account{overflow-wrap:anywhere}#done[hidden]{display:none}
+#done a{display:inline-block;background:#151426;color:#fac237;padding:10px 16px;border-radius:10px;font-weight:bold;text-decoration:none}
+</style></head><body><main>
+<header><span class="badge">このパソコンだけの試験</span><h1>CAW NAME TEST で投稿する</h1>
+<p class="warning">この画面の投稿は、Infinite Drive の<strong>本番チェーン</strong>に記録されます。手数料がかかり、投稿はあとから消せません（削除の記録は付けられますが、履歴は残ります）。投稿先は試験用の投稿コントラクトで、未監査の試作です。署名と送信は、あなたが MetaMask で確認したときだけ行われます。MetaMask で高リスクの警告が出たら、拒否してください。</p>
+<p class="note"><a href="/idgram-test/">IDGRAM（CAW NAME TEST）を見る</a>　<a href="/names/">testCAW と CAW NAME TEST の画面へ</a></p>
+<p><button id="switch-network">Infinite Driveに切り替える</button> <button id="connect">ウォレットを接続</button></p>
+<p id="top-status" role="status"></p>
+<p class="dim">つないだウォレット：<span id="account">未接続</span></p></header>
+<section><h2>投稿</h2>
+<p><label for="name-select">投稿に使う名前</label> <select id="name-select"></select></p>
+<p><label for="text">本文</label><br><textarea id="text" maxlength="2048" placeholder="例：CAW Test"></textarea></p>
+<p id="count" class="dim">0 / 420文字</p></section>
+<section><h2>確認と送信</h2>
+<p id="confirm-text">ウォレットを接続すると、ここに投稿する内容が出ます。</p>
+<p><button id="prepare" disabled>内容を確認して署名</button> <span class="dim">MetaMask で署名を確認します。署名だけでは送信されません。</span></p>
+<p><label><input type="checkbox" id="ack" disabled> 本番チェーンに記録が残り、手数料がかかり、消せないことを確認しました</label></p>
+<p><button id="send" disabled>MetaMaskで送信内容を確認</button></p>
+<p><button id="check-pending">前の送信結果を確認</button> <span class="dim">送信のあとに画面が止まったとき、チェーンとIndexerで結果を確かめます。何も送信しません。</span></p>
+<p id="status" role="status">「ウォレットを接続」を押してください。</p><p id="transaction"></p>
+<p id="done" hidden><a href="/idgram-test/">IDGRAMで見る</a></p></section>
+</main><script type="module" src="/post.js"></script></body></html>

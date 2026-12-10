@@ -1,0 +1,29 @@
+# CAWGRAM's QL1 reader: reads the CAW community port on QL1 (chain 766) into D1
+# and serves the timeline to the CAWGRAM screen. No secrets. Needs Workers Paid
+# (CPU time and subrequests per invocation).
+name = "cawgram-ql1"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`) and uploaded as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cawgram-ql1"
+database_id = "51530ec1-f415-452d-87ac-7af230ef974f"
+
+# Once a minute: read the new blocks (the first runs catch up from 2025-04-30, a few minutes).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# An archive node. evm-rpc-ql1.mschihuahua.org keeps only about a week and answers
+# older ranges with nothing, so it cannot read the history (the reader checks this).
+RPC_URL = "https://evm-rpc-ql1.foxxone.one"
+# Pages that get CORS headers (the data is public; this only lets those pages read it).
+ALLOWED_ORIGINS = "https://cawgram.pages.dev"
+CRON_SECONDS = "45"

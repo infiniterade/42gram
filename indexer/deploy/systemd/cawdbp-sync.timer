@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically sync CAWDBP without overlapping runs
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+Unit=cawdbp-sync.service
+
+[Install]
+WantedBy=timers.target

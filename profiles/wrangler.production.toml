@@ -1,0 +1,78 @@
+# 42GRAM CAW Social shared profiles Worker — production template.
+# This is the production-filled variant of wrangler.toml (same Worker, same
+# bindings). Replace every __PRODUCTION_...__ placeholder, then deploy with:
+#   npx wrangler deploy -c wrangler.production.toml
+# (see docs/PROFILES.md and docs/MEDIA.md). No secrets are stored here.
+name = "idgram-profiles"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+# The photo server asks the Indexer Worker (INDEXER_URL, on the same account's workers.dev)
+# whether a deleted post's photo is still shown elsewhere. A Worker can fetch another Worker of
+# the same zone only with this flag (otherwise Cloudflare answers error 1042, and no photo is released).
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[build]
+command = "npm run build"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-profiles"
+database_id = "__PRODUCTION_D1_DATABASE_ID__"
+
+# Post photos (docs/MEDIA.md). Free tier: 10 GB stored, no charge for showing them.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "idgram-media"
+
+[vars]
+# 42 Chain (421018) and the deployed production CawNamesV2 (not deployed yet).
+CHAIN_ID = "421018"
+ACCOUNT_COLLECTIONS = "__PRODUCTION_CAWNAMESV2_ADDRESS__"
+# Once the production Anchor (bound-v3) is placed: its address, so posting keys given
+# 「プロフィール・固定・ブロック」 may sign profiles, pins and blocks (unset: the owner only).
+# ANCHOR_ADDRESS = "0x…"
+# Pages that may call this Worker from a browser: the production site only.
+# (The trial origin stays in the trial deployment's own wrangler.toml.)
+ALLOWED_ORIGINS = "https://42g.pages.dev"
+# Image sources, as the Worker code (src/worker.mjs, src/media.mjs) reads them:
+# - Post photos are uploaded to and served from this Worker's own R2 bucket
+#   (MEDIA below); nothing is fetched from arbitrary hosts to serve them.
+# - NFT icon / metadata pictures: the metadata URL in the token URI and the
+#   image URL inside it are fetched only over https (safeImageUrl), ipfs://
+#   is rewritten to this gateway, and other IPFS gateway URLs are re-read
+#   through this gateway, so the picture that is checked is the one shown.
+IPFS_GATEWAY = "https://ipfs.io/ipfs/"
+# More gateways are tried in turn when one refuses (some refuse Cloudflare Workers):
+# by default Filebase's (the 42 Chain explorer reads NFT images through it) and dweb.link.
+# IPFS_EXTRA_GATEWAYS = "https://ipfs.filebase.io/ipfs/,https://dweb.link/ipfs/"
+# Set RPC_URL as a secret if it contains an API key: npx wrangler secret put RPC_URL
+RPC_URL = "https://evm-rpc.infinitedrive.xyz"
+# Blockscout explorer of the same chain, used to list a wallet's NFTs
+# (same value as the trial deployment, scripts/deploy-trial.mjs).
+NFT_EXPLORER_API = "https://scan.infinitedrive.xyz"
+# Avatar NFTs whose picture changes with the items they wear (42gAvatarMaker):
+# read through dressedTokenURI each time they are shown, never copied.
+# Write the live 42gAvatarMaker address here once it is placed. Comma-separated; "" for none.
+DRESSED_AVATAR_CONTRACTS = ""
+# Post photos (docs/MEDIA.md): kept in the R2 bucket below (MEDIA). Create it
+# once with: npx wrangler r2 bucket create idgram-media
+# Pinata (public IPFS) is used only when no bucket is bound and the JWT is set
+# as a secret (npx wrangler secret put PINATA_JWT). With neither, uploads are off.
+MEDIA_UPLOADS_PER_HOUR = "30"
+# All stored photos together stay below this many MB (R2 free tier: 10 GB).
+MEDIA_MAX_TOTAL_MB = "8000"
+# Photos of deleted posts are removed from storage once the Indexer shows no
+# live post using them. Point this at the production Indexer API (https): the
+# production Indexer Worker's own address (indexer/worker/wrangler.production.toml,
+# it answers GET /v1/media/<cid bytes>), without a trailing slash.
+# Before the first deploy of this version on an existing database, add the
+# release mark column once: npx wrangler d1 execute idgram-profiles --remote
+#   --file=migrations/0003_media_releasing.sql -c wrangler.production.toml
+INDEXER_URL = "__PRODUCTION_INDEXER_API_URL__"
+MEDIA_RELEASES_PER_HOUR = "60"
+# 「持っているNFTから選ぶ」: where the Transfer-log scan starts (raise it if the
+# RPC refuses long eth_getLogs ranges) and the per-client hourly limit.
+NFT_SCAN_FROM_BLOCK = "0"
+NFT_LISTS_PER_HOUR = "30"
+# Profile, pin and block writes per client and hour (each reads the chain before it is stored).
+PROFILE_WRITES_PER_HOUR = "60"

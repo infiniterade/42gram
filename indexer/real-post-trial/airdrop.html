@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QL1 の名前を配る試験（CAW NAME TEST V2）</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#faf8f1;color:#191a2e;margin:0}
+main{max-width:860px;margin:auto;padding:24px}header,section{background:white;border:1px solid #e1ddcf;border-radius:16px;padding:20px;margin-bottom:16px}
+.badge{background:#fac237;padding:6px 10px;border-radius:20px;font-weight:bold}.note{line-height:1.7}.dim{color:#545465}
+button,input{font:inherit;padding:10px;max-width:100%}button:disabled{opacity:.5}
+.warning{background:#fff4d8;padding:14px;border-radius:10px;line-height:1.7}
+ol{list-style:none;padding:0;margin:0}li{padding:12px 0;border-bottom:1px solid #eee9da;display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+li .detail{grid-column:1/-1;font:13px ui-monospace,monospace;color:#545465;overflow-wrap:anywhere}
+li[data-state="done"] .mark{color:#1c6b3a;font-weight:bold}li[data-state="next"]{font-weight:bold}li[data-state="wait"] .mark{color:#8a5a00}
+#confirm-text,#estimate{white-space:pre-wrap;line-height:1.7;background:#f6f4ec;padding:14px;border-radius:10px;overflow-wrap:anywhere}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold}#status[data-kind="error"]{color:#a32020}#status[data-kind="ok"]{color:#1c6b3a}
+#transaction,#account{overflow-wrap:anywhere}#card{width:240px;height:240px;border-radius:12px;display:block}#card[hidden]{display:none}
+#top-status{font-weight:bold;min-height:1.5em}#top-status[data-kind="error"]{color:#a32020}#top-status[data-kind="ok"]{color:#1c6b3a}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee9da;padding:8px 6px;text-align:left;vertical-align:top}td:nth-child(n+2),th:nth-child(n+2){text-align:right;white-space:nowrap}
+textarea{width:100%;box-sizing:border-box;height:220px;font:13px ui-monospace,monospace}
+</style></head><body><main>
+<header><span class="badge">このパソコンだけの試験</span><h1>QL1 の名前を配る試験（CAW NAME TEST V2）</h1>
+<p class="warning">この画面の操作は、Infinite Drive の<strong>本番チェーン</strong>に記録されます。手数料（42）がかかり、記録は消せません。使うのは試験用のコントラクトと、価値のない testCAW です。未監査の試作です。送信は、あなたが MetaMask で確認したときだけ行われます。MetaMask で高リスクの警告が出たら、拒否してください。</p>
+<p class="note">本番のローンチと同じ順番で試します。①補助コントラクトを置く → ②testCAW を用意 → ③使用を許可 → ④試験用の名前コントラクトを置き、elonmusk（#1）と donaldtrump（#2）をあなたにミント → ⑤〜⑦ QL1 の本物の名前 300 個を 100 個ずつ配る。配る先は、誰も持っていない仮のアドレスです。本物の QL1 の持ち主には届きません。</p>
+<p class="note"><a href="/names/">名前の画面へ</a>　<a href="/idgram-test/">これまでの試験画面へ</a></p>
+<p><button id="switch-network">Infinite Driveに切り替える</button> <button id="connect">ウォレットを接続</button></p>
+<p id="top-status" role="status"></p>
+<p class="dim">つないだウォレット：<span id="account">未接続</span>　testCAW：<span id="mine">—</span>　1ブロックの上限：<span id="gas-limit">—</span> gas</p></header>
+<section><h2>手順</h2><ol id="steps"></ol></section>
+<section><h2>次にやること</h2>
+<p id="confirm-text">ウォレットを接続すると、内容が表示されます。</p>
+<p><label><input type="checkbox" id="ack" disabled> 本番チェーンに記録が残り、手数料がかかり、消せないことを確認しました</label></p>
+<p><button id="go" disabled>MetaMaskで確認する</button></p>
+<p><button id="check">状態を確認</button> <span class="dim">チェーンを読み直します。何も送信しません。送信のあとに画面が止まったときも、これを押してください。</span></p>
+<p id="status" role="status">「ウォレットを接続」を押してください。</p><p id="transaction"></p></section>
+<section><h2>手数料</h2>
+<table><thead><tr><th>手順</th><th>使った gas</th><th>手数料</th></tr></thead><tbody id="fees"></tbody>
+<tfoot><tr><th>合計</th><th></th><th id="fee-total">—</th></tr></tfoot></table>
+<p id="estimate">配る束を送ると、本番の見込みがここに出ます。</p></section>
+<section><h2>カード</h2><p class="dim">試験用の名前コントラクトが作った elonmusk（#1）のカードです（読むだけ）。</p><img id="card" alt="elonmusk のカード" hidden></section>
+<section id="record-box" hidden><h2>記録</h2>
+<p class="dim">置いたコントラクトの場所と、手数料の記録です。秘密の情報は含まれません。コピーして Claude に渡してください。</p>
+<textarea id="record" readonly></textarea><p><button id="copy-record">記録をコピー</button></p></section>
+</main><script type="module" src="/airdrop.js"></script></body></html>

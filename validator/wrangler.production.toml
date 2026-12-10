@@ -1,0 +1,61 @@
+# 42GRAM CAW Social validator Worker — production (real CAW) template: AnchorV4Bound
+# (bound-v3, RC2 with posting keys) on 42 Chain. The same Worker code as wrangler.toml (the trial's
+# validator), with its own name, D1, page and contracts. Replace every
+# __PRODUCTION_...__ placeholder (docs/PRODUCTION_PLACEMENT.md), then:
+#   npx wrangler d1 create idgram-validator-production
+#   npx wrangler deploy -c wrangler.production.toml
+# No secrets here. The wallet key is set once by the owner, after the first deploy,
+# straight from its file (never through the screen or chat):
+#   (Get-Content $HOME\idgram-validator\validator-key.txt) | npx wrangler secret put VALIDATOR_PRIVATE_KEY -c wrangler.production.toml
+# A wallet of its own: two validators sending from one wallet
+# put their transactions out of order (README.md).
+# Needs Workers Paid: one hand-over takes about 10 ms of CPU (the first about 60 ms).
+name = "idgram-validator-production"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`, e2e/anvil-v4.mjs)
+# and uploaded exactly as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-validator-production"
+database_id = "__PRODUCTION_VALIDATOR_D1_DATABASE_ID__"
+
+# Once a minute; each run keeps sending for about 50 seconds (CRON_SECONDS).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+CHAIN_ID = "421018"
+ANCHOR_VERSION = "4"
+ANCHOR_FORMAT = "bound-v3"
+ANCHOR_ADDRESS = "__PRODUCTION_ANCHORV4BOUND_ADDRESS__"
+# Name NFT contracts whose owners may post: the production CawNamesV2 only.
+COLLECTIONS = "__PRODUCTION_CAWNAMESV2_ADDRESS__"
+# The validator's own name (tips go there), held by the validator wallet
+# (#3 42gramsender: minted at launch by the launcher, then moved to the validator wallet;
+# docs/PRODUCTION_PLACEMENT.md step 3).
+VALIDATOR_TOKEN_ID = "3"
+# Each event must tip at least MIN_TIP_42 worth of CAW at CAW_PER_42 CAW per 42.
+MIN_TIP_42 = "0.0012"
+# Larger events cost more to send: TIP_PER_KB_42 more for every started 1,024 bytes
+# of body beyond TIP_FREE_BODY_BYTES (shared/tip-size.mjs).
+TIP_PER_KB_42 = "0.0001"
+TIP_FREE_BODY_BYTES = "2048"
+CAW_PER_42 = "21000000"
+# Pages that may hand events over from the browser: the production site only.
+ALLOWED_ORIGINS = "https://42g.pages.dev"
+RPC_URL = "https://evm-rpc.infinitedrive.xyz"
+# The most 42 the validator may spend on gas in one UTC day.
+DAILY_LIMIT_42 = "0.1"
+# Items per transaction: 1 to 50 (the Bound anchor's limit; the validator refuses other values).
+MAX_BATCH = "50"
+# Per name: events per UTC day, and events waiting at the same time.
+ACCOUNT_DAILY_LIMIT = "300"
+MAX_WAITING_PER_NAME = "5"
+CRON_SECONDS = "50"

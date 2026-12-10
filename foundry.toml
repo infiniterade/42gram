@@ -1,0 +1,29 @@
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.30"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+# A few Bound ledger tests replay thousands of accounts in one test; they need
+# more than the default 2^30 test gas (they still check the per-call limits).
+gas_limit = 9223372036854775807
+remappings = [
+    "forge-std/=lib/forge-std/src/",
+    "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+]
+
+[profile.default.fuzz]
+runs = 256
+
+[profile.ci.fuzz]
+runs = 1000
+
+[fmt]
+line_length = 110
+# The placed contracts stay byte-for-byte as audited: their compiled code (with
+# the source hash in its metadata) is pinned in the placement artifacts
+# (web/src/*-artifacts.json), so formatting them would change the bytecode.
+ignore = ["src/CAWDBPAnchorV4Bound.sol", "src/RadixLedger.sol", "src/CawNamesV2.sol"]

@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically check CAWDBP local API freshness
+
+[Timer]
+OnBootSec=60s
+OnUnitInactiveSec=60s
+Unit=cawdbp-health.service
+
+[Install]
+WantedBy=timers.target

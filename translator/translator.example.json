@@ -1,0 +1,9 @@
+{
+  "port": 8795,
+  "host": "127.0.0.1",
+  "allowedOrigins": ["https://42g.pages.dev"],
+  "trustProxy": false,
+  "cache": "translations.sqlite",
+  "engine": { "type": "libretranslate", "url": "http://127.0.0.1:5000" },
+  "limits": { "perMinute": 30, "clientCharsPerDay": 20000, "charsPerDay": 500000 }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "@cawdbp/indexer",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0 <23 || >=23.4.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:ql1": "node --test ql1/test/*.test.mjs",
+    "sync": "node src/cli.mjs sync",
+    "serve": "node src/cli.mjs serve",
+    "db:sync": "node src/db-cli.mjs sync",
+    "db:status": "node src/db-cli.mjs status",
+    "db:backup": "node src/db-cli.mjs backup",
+    "db:export-sql": "node src/db-cli.mjs export-sql",
+    "db:serve": "node src/db-cli.mjs serve",
+    "test:e2e": "node e2e/anvil.mjs",
+    "test:e2e-v3": "node e2e/anvil-v3.mjs",
+    "test:infinite-fork": "node e2e/infinite-fork.mjs",
+    "test:reorg": "node e2e/reorg-peers.mjs",
+    "test:names": "node e2e/local-names.mjs",
+    "deploy:local": "node scripts/deploy-local.mjs",
+    "deploy:local:names": "node scripts/deploy-local-names.mjs",
+    "serve:local": "node src/local-dev-server.mjs"
+  },
+  "dependencies": {
+    "@ipld/dag-cbor": "9.2.7",
+    "ethers": "6.17.0"
+  }
+}

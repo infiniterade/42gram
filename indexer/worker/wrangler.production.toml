@@ -1,0 +1,54 @@
+# 42GRAM Indexer Worker — production template.
+# The production-filled variant of wrangler.toml (same Worker code, same
+# bindings): reads Anchor V4 bound-v3 (RC2; production CAW NAME, real CAW) on
+# 42 Chain into D1 and serves the snapshot to the 42GRAM screen and to
+# CAWGRAM. Replace every __PRODUCTION_...__ placeholder, then deploy with:
+#   npx wrangler deploy -c wrangler.production.toml
+# No secrets are stored here. Needs Workers Paid (CPU time and D1
+# statements per invocation), like the trial deployment.
+# Its own Worker and D1 (the trial's are named idgram-indexer): deploying this
+# must never replace the trial Worker or read the trial's database (audit 09).
+name = "idgram-indexer-production"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`) and uploaded as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-indexer-production"
+database_id = "__PRODUCTION_INDEXER_D1_DATABASE_ID__"
+
+# Once a minute: read the new blocks (the first runs catch up from the deployment blocks).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+RPC_URL = "https://evm-rpc.infinitedrive.xyz"
+# Pages that may ask for a sync or a chain read: the production site only.
+ALLOWED_ORIGINS = "https://42g.pages.dev"
+# Pages that may only read (GET): CAWGRAM shows the production posts next to QL1's.
+READ_ORIGINS = "https://cawgram.pages.dev"
+CRON_SECONDS = "45"
+
+# The same network profile as indexer/network-profile.production.example.json
+# (bound-v3 on 421018, RC2 with posting keys); only how many blocks one step reads is smaller here.
+[vars.PROFILE]
+chainId = 421018
+anchorVersion = 4
+anchorFormat = "bound-v3"
+genesisBlockHash = "0xcdf6d330ca32a6e9d7597c5cf220d77993793a6ea4bc0d8f723ec71f958741ea"
+anchorAddress = "__PRODUCTION_ANCHORV4BOUND_ADDRESS__"
+anchorDeploymentBlock = "__PRODUCTION_ANCHORV4BOUND_DEPLOYMENT_BLOCK__"
+anchorRuntimeCodeHash = "__PRODUCTION_ANCHORV4BOUND_RUNTIME_CODE_HASH__"
+chunkSize = 400
+maxBlockCount = 2000
+confirmations = 0
+tokenAddress = "0xce8aEE7148DaA8943453239C42B7b93f984A49F0"
+collections = [
+  { address = "__PRODUCTION_CAWNAMESV2_ADDRESS__", deploymentBlock = "__PRODUCTION_CAWNAMESV2_DEPLOYMENT_BLOCK__", runtimeCodeHash = "__PRODUCTION_CAWNAMESV2_RUNTIME_CODE_HASH__" }
+]

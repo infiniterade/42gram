@@ -1,0 +1,66 @@
+# 42GRAM profiles Worker (names, bios, icons, blocks) — the public testnet (42 Chain Testnet,
+# docs/TESTNET.md). The same Worker code as wrangler.rehearsal.toml, with its own name and D1.
+# Nobody uploads pictures here (MEDIA_UPLOADS = "off", and no R2 bucket is bound): icons are
+# NFTs (the testnet's 42gAvatarMaker) or the CAW NAME's own picture. Replace every
+# __TESTNET_...__ with the placement pages' records, then:
+#   npx wrangler d1 create idgram-testnet-photos
+#   (write its database_id below)
+#   npx wrangler d1 execute idgram-testnet-photos --remote --file=schema.sql -c wrangler.testnet.toml
+#   npx wrangler deploy -c wrangler.testnet.toml
+name = "idgram-testnet-photos"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+# The photo server asks the Indexer Worker (INDEXER_URL, on the same account's workers.dev)
+# whether a deleted post's photo is still shown elsewhere. A Worker can fetch another Worker of
+# the same zone only with this flag (otherwise Cloudflare answers error 1042, and no photo is released).
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[build]
+command = "npm run build"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-testnet-photos"
+database_id = "5efee7bf-4739-4536-b6e7-8ff924bf0742"
+
+[vars]
+# No uploads on the testnet (media.mjs mediaMode; /health says uploads: false).
+MEDIA_UPLOADS = "off"
+# 42 Chain Testnet (421018001) and its CawNamesV2.
+CHAIN_ID = "421018001"
+ACCOUNT_COLLECTIONS = "0x685D8CfAE1c6205F117569941c144454b6733eeB"
+# The Anchor (bound-v3) whose posting keys may sign profiles, pins and blocks when their holder gave
+# them 「プロフィール・固定・ブロック」 (2026-12-06; checked on the chain on every write). Unset: owner only.
+ANCHOR_ADDRESS = "0xc486Cb8AAd8122e9062bDAFcaDDb85e5A0f86B8A"
+# Pages that may call this Worker from a browser: the testnet site only (and its copy on the owner's PC, port 8798).
+ALLOWED_ORIGINS = "https://42g-testnet.pages.dev,http://127.0.0.1:8798"
+# Image sources, as the Worker code (src/worker.mjs, src/media.mjs) reads them:
+# - Post photos: none here (no uploads, no R2 bucket).
+# - NFT icon / metadata pictures: the metadata URL in the token URI and the
+#   image URL inside it are fetched only over https (safeImageUrl), ipfs://
+#   is rewritten to this gateway, and other IPFS gateway URLs are re-read
+#   through this gateway, so the picture that is checked is the one shown.
+IPFS_GATEWAY = "https://ipfs.io/ipfs/"
+# More gateways are tried in turn when one refuses (some refuse Cloudflare Workers):
+# by default Filebase's (the 42 Chain explorer reads NFT images through it) and dweb.link.
+# IPFS_EXTRA_GATEWAYS = "https://ipfs.filebase.io/ipfs/,https://dweb.link/ipfs/"
+# Set RPC_URL as a secret if it contains an API key: npx wrangler secret put RPC_URL
+RPC_URL = "https://evm-rpc-testnet.infinitedrive.xyz"
+# Blockscout explorer of the same chain, used to list a wallet's NFTs
+# (the testnet's own explorer).
+NFT_EXPLORER_API = "https://testnet-scan.infinitedrive.xyz"
+# Avatar NFTs whose picture changes with the items they wear (42gAvatarMaker):
+# read through dressedTokenURI each time they are shown, never copied.
+# The testnet's 42gAvatarMaker (IIDPunksAvatars; its items, the ERC-1155 42AMSI, are not listed here).
+# Comma-separated; "" for none.
+# Placed again 2026-12-07 (third time, with the fixes after a volunteer review).
+DRESSED_AVATAR_CONTRACTS = "0x3a3C5d24d014DB611d3FbC8e325cA98746Ba0373"
+# The testnet Indexer Worker's address (indexer/worker/wrangler.testnet.toml), without a trailing slash.
+INDEXER_URL = "https://idgram-indexer-testnet.infiniterade42.workers.dev"
+MEDIA_RELEASES_PER_HOUR = "60"
+# 「持っているNFTから選ぶ」: where the Transfer-log scan starts (raise it if the
+# RPC refuses long eth_getLogs ranges) and the per-client hourly limit.
+NFT_SCAN_FROM_BLOCK = "0"
+NFT_LISTS_PER_HOUR = "30"
+# Profile, pin and block writes per client and hour (each reads the chain before it is stored).
+PROFILE_WRITES_PER_HOUR = "60"

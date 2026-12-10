@@ -1,0 +1,77 @@
+# 42GRAM CAW Social shared profiles and photos Worker — rehearsal (通し稽古)
+# template: the same as wrangler.production.toml with the rehearsal's own
+# Worker, D1, bucket, page and names contract (docs/REHEARSAL.md). Replace every
+# __REHEARSAL_...__ placeholder, then:
+#   npx wrangler d1 create idgram-rehearsal-photos
+#   npx wrangler r2 bucket create idgram-rehearsal-media
+#   npx wrangler d1 execute idgram-rehearsal-photos --remote --file=schema.sql -c wrangler.rehearsal.toml
+#   npx wrangler deploy -c wrangler.rehearsal.toml
+# No secrets are stored here.
+name = "idgram-rehearsal-photos"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+# The photo server asks the Indexer Worker (INDEXER_URL, on the same account's workers.dev)
+# whether a deleted post's photo is still shown elsewhere. A Worker can fetch another Worker of
+# the same zone only with this flag (otherwise Cloudflare answers error 1042, and no photo is released).
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[build]
+command = "npm run build"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-rehearsal-photos"
+database_id = "db706601-4dd9-4430-b67a-035300a76721"
+
+# Post photos (docs/MEDIA.md). Free tier: 10 GB stored, no charge for showing them.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "idgram-rehearsal-media"
+
+[vars]
+# 42 Chain (421018) and the rehearsal's CawNamesV2 (placed with testCAW; placed again 2026-12-02).
+CHAIN_ID = "421018"
+ACCOUNT_COLLECTIONS = "0xC55e547EC4cd114B43e8DdF4576a66EE39476F1A"
+# Pages that may call this Worker from a browser: the rehearsal site only.
+# Also the rehearsal page served on the owner's PC (web/scripts/serve-site.mjs,
+# port 8798) while MetaMask warns about the pages.dev address (docs/REHEARSAL.md).
+ALLOWED_ORIGINS = "https://idgram-rehearsal.pages.dev,http://127.0.0.1:8798"
+# Image sources, as the Worker code (src/worker.mjs, src/media.mjs) reads them:
+# - Post photos are uploaded to and served from this Worker's own R2 bucket
+#   (MEDIA below); nothing is fetched from arbitrary hosts to serve them.
+# - NFT icon / metadata pictures: the metadata URL in the token URI and the
+#   image URL inside it are fetched only over https (safeImageUrl), ipfs://
+#   is rewritten to this gateway, and other IPFS gateway URLs are re-read
+#   through this gateway, so the picture that is checked is the one shown.
+IPFS_GATEWAY = "https://ipfs.io/ipfs/"
+# More gateways are tried in turn when one refuses (some refuse Cloudflare Workers):
+# by default Filebase's (the 42 Chain explorer reads NFT images through it) and dweb.link.
+# IPFS_EXTRA_GATEWAYS = "https://ipfs.filebase.io/ipfs/,https://dweb.link/ipfs/"
+# Set RPC_URL as a secret if it contains an API key: npx wrangler secret put RPC_URL
+RPC_URL = "https://evm-rpc.infinitedrive.xyz"
+# Blockscout explorer of the same chain, used to list a wallet's NFTs
+# (same value as the trial deployment, scripts/deploy-trial.mjs).
+NFT_EXPLORER_API = "https://scan.infinitedrive.xyz"
+# Avatar NFTs whose picture changes with the items they wear (42gAvatarMaker):
+# read through dressedTokenURI each time they are shown, never copied.
+# The test 42gAvatarMaker on 42 Chain (redeployed 2026-11-30; its items are the
+# ERC-1155 42AMSI 0x22B285ad740b9Af5179Cd285Fa570f22C552dfD6, not listed here).
+# Comma-separated; "" for none.
+DRESSED_AVATAR_CONTRACTS = "0xc5CA1062d7A6813390B0670975e1bf8D4DA00504"
+# Post photos (docs/MEDIA.md): kept in the R2 bucket above (MEDIA).
+# Pinata (public IPFS) is used only when no bucket is bound and the JWT is set
+# as a secret (npx wrangler secret put PINATA_JWT). With neither, uploads are off.
+MEDIA_UPLOADS_PER_HOUR = "30"
+# All stored photos together stay below this many MB (R2 free tier: 10 GB).
+MEDIA_MAX_TOTAL_MB = "8000"
+# Photos of deleted posts are removed from storage once the Indexer shows no
+# live post using them: the rehearsal Indexer Worker's own address
+# (indexer/worker/wrangler.rehearsal.toml), without a trailing slash.
+INDEXER_URL = "https://idgram-indexer-rehearsal.infiniterade42.workers.dev"
+MEDIA_RELEASES_PER_HOUR = "60"
+# 「持っているNFTから選ぶ」: where the Transfer-log scan starts (raise it if the
+# RPC refuses long eth_getLogs ranges) and the per-client hourly limit.
+NFT_SCAN_FROM_BLOCK = "0"
+NFT_LISTS_PER_HOUR = "30"
+# Profile, pin and block writes per client and hour (each reads the chain before it is stored).
+PROFILE_WRITES_PER_HOUR = "60"

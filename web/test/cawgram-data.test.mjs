@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handle, idModel, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
+
+const ref = (n) => 'cawdbp:eip155:421018:0x2c18e5b70723c345e02ab5937f8cf75d54dae556:' + n;
+const pid = (n) => '0x' + String(n).padStart(64, '0');
+function idState() {
+  const post = (n, account, block, at, extra = {}) => ({ postId: pid(n), accountRef: ref(account), text: 'post ' + n, media: [], deleted: false,
+    anchoredAt: String(at), blockNumber: block, ...extra });
+  return {
+    mode: 'MAINNET_READ_ONLY', profile: { chainId: 421018 },
+    names: { [ref(1)]: 'alice', [ref(2)]: 'bob', [ref(3)]: '<b>x</b>' },
+    blockTimes: { 300: 1763000300 },
+    snapshot: {
+      asOfBlockNumber: 500,
+      posts: [
+        post(1, 1, 100, 1763000100),
+        post(2, 2, 200, 1763000200, { replyTo: pid(1) }),
+        post(3, 1, 250, 1763000250, { deleted: true }),
+        post(4, 3, 400, 1763000400, { editedAt: '1763000450', media: [{}, {}] })
+      ],
+      anchors: [
+        { admission: 'VALID_PENDING_FINALITY', kind: 'post.create', eventCommitment: pid(1), position: [100, 0, 1], txHash: '0x' + 'a'.repeat(64) },
+        { admission: 'VALID_PENDING_FINALITY', kind: 'post.create', eventCommitment: pid(2), position: [200, 0, 1], txHash: '0x' + 'b'.repeat(64) }
+      ],
+      likes: [{ postId: pid(1), accountRef: ref(2) }, { postId: pid(1), accountRef: ref(3) }],
+      recaws: [
+        { postId: pid(1), accountRef: ref(2), position: [300, 0, 0] },  // its block time is known
+        { postId: pid(2), accountRef: ref(1), position: [350, 1, 0] },  // estimated between blocks 200 and 400
+        { postId: pid(3), accountRef: ref(2), position: [360, 0, 0] }   // a deleted post: not shown
+      ],
+      follows: [{ accountRef: ref(2), target: ref(1) }, { accountRef: ref(3), target: ref(1) }, { accountRef: ref(1), target: ref(2) }]
+    }
+  };
+}
+
+test('ID: posts, replies, ReCAWs with their times, counts and names', () => {
+  const m = idModel(idState());
+  assert.deepEqual(m.items.map((x) => x.key), ['ID:' + pid(4), 'ID:recaw:350:1:0', 'ID:recaw:300:0:0', 'ID:' + pid(2), 'ID:' + pid(1)]);
+  const [p4, rc2, rc1, p2, p1] = m.items;
+  assert.equal(rc1.time, 1763000300, 'the ReCAW block time from the Indexer');
+  assert.equal(rc2.time, 1763000350, 'estimated from the posts around it');
+  assert.equal(rc1.target.key, p1.key);
+  assert.deepEqual(p1.counts, { likes: 2, recaws: 1, replies: 1 });
+  assert.equal(p2.kind, 'reply');
+  assert.equal(p2.parentKey, p1.key);
+  assert.equal(p1.tx, '0x' + 'a'.repeat(64));
+  assert.equal(handle(p1.author), '@alice@42Chain');
+  assert.equal(handle(p4.author), 'CAW NAME #3@42Chain', 'a name that is not a name is not shown');
+  assert.equal(p4.edited, true);
+  assert.equal(p4.media, 2);
+  assert.ok(!m.items.some((x) => x.key === 'ID:' + pid(3)), 'deleted posts are not shown');
+  assert.deepEqual(m.nameInfo('alice'), { chain: 'ID', name: 'alice', id: '1', ref: ref(1), followers: 2, following: 1, posts: 1 });
+  assert.equal(m.nameInfo('nobody'), null);
+  assert.deepEqual(m.repliesOf(p1.key).map((x) => x.key), [p2.key]);
+  assert.deepEqual(m.search('POST 2').map((x) => x.key), [p2.key]);
+  assert.deepEqual(m.search('@bob').map((x) => x.key), [p2.key]);
+  assert.deepEqual(m.search('42chain').map((x) => x.key), [], 'the chain shown after a name is not searched');
+  assert.deepEqual(m.byAuthor('alice').map((x) => x.key), ['ID:recaw:350:1:0', p1.key]);
+});
+
+test('ID: an answer that is not the V4 trial on Infinite Drive is refused', () => {
+  assert.throws(() => idModel({ ...idState(), profile: { chainId: 1 } }), /ID_STATE_INVALID/);
+  assert.throws(() => idModel({ mode: 'LOCAL_ONLY', profile: { chainId: 421018 }, snapshot: { posts: [] } }), /ID_STATE_INVALID/);
+  assert.throws(() => idModel(null), /ID_STATE_INVALID/);
+});
+
+const q = (seq, extra = {}) => ({ chain: 'QL1', key: 'QL1:' + seq, kind: 'post', seq, time: 1763000000 + seq, block: 1, tx: '0x' + 'c'.repeat(64),
+  author: { id: 7, name: 'neptune' }, text: 'hello ' + seq, parent: null, counts: { likes: 1, recaws: 0, replies: 2 }, ...extra });
+
+test('QL1: items are checked one by one, and recaws keep their post', () => {
+  const items = ql1Items([
+    q(5), q(6, { kind: 'reply', parent: 5 }),
+    { chain: 'QL1', kind: 'recaw', seq: 9, time: 1763000009, author: { id: 8, name: 'x' }, target: q(5), tx: 'nope' },
+    q(7, { chain: 'ID' }), q(8, { time: 'yesterday' }), q(10, { author: { id: 1, name: '<img>' } }), null, 'x'
+  ]);
+  assert.deepEqual(items.map((x) => x.key), ['QL1:5', 'QL1:6', 'QL1:recaw:9', 'QL1:10']);
+  assert.equal(items[1].parentKey, 'QL1:5');
+  assert.equal(items[2].target.key, 'QL1:5');
+  assert.equal(items[2].tx, null);
+  assert.equal(handle(items[3].author), 'CawName #1@QL1');
+  assert.equal(handle(items[0].author), '@neptune@QL1');
+  assert.deepEqual(ql1Items('nope'), []);
+});
+
+test('the merged timeline waits for older QL1 pages before showing older ID posts', () => {
+  const id = [{ chain: 'ID', key: 'a', time: 100, seq: 1 }, { chain: 'ID', key: 'b', time: 50, seq: 1 }, { chain: 'ID', key: 'c', time: 10, seq: 1 }];
+  const ql1 = [{ chain: 'QL1', key: 'x', time: 90, seq: 2 }, { chain: 'QL1', key: 'y', time: 40, seq: 1 }];
+  assert.deepEqual(mergeTimeline({ id, ql1, ql1More: true }).items.map((x) => x.key), ['a', 'x', 'b', 'y']);
+  assert.deepEqual(mergeTimeline({ id, ql1, ql1More: false }).items.map((x) => x.key), ['a', 'x', 'b', 'y', 'c']);
+  assert.deepEqual(mergeTimeline({ id, ql1, ql1More: true, tab: 'ID' }).items.map((x) => x.key), ['a', 'b', 'c']);
+  assert.deepEqual(mergeTimeline({ id, ql1, ql1More: true, tab: 'QL1' }), { items: ql1, more: true });
+  assert.deepEqual(mergeTimeline({ id, ql1: [], ql1More: true }).items.map((x) => x.key), ['a', 'b', 'c'], 'no QL1 page yet');
+  assert.deepEqual(sortItems([{ chain: 'QL1', time: 5, seq: 1, key: 'q' }, { chain: 'ID', time: 5, seq: 1, key: 'i' }]).map((x) => x.key), ['i', 'q']);
+});
+
+test('links: only http(s), without the punctuation after them', () => {
+  assert.deepEqual(linkParts('see https://caw.is/x. ok'), [{ text: 'see ' }, { url: 'https://caw.is/x' }, { text: '. ok' }]);
+  assert.deepEqual(linkParts('javascript:alert(1) and data:text/html,x'), [{ text: 'javascript:alert(1) and data:text/html,x' }]);
+  assert.deepEqual(linkParts('「https://example.com」です'), [{ text: '「' }, { url: 'https://example.com' }, { text: '」です' }]);
+  assert.deepEqual(linkParts('https://user:pw@example.com/'), [{ text: 'https://user:pw@example.com/' }]);
+  assert.deepEqual(linkParts(''), []);
+});
+
+test('times and name addresses', () => {
+  const now = Date.UTC(2026, 10, 15, 12, 0, 0);
+  const s = now / 1000;
+  assert.equal(relativeTime(s - 10, now), 'たった今');
+  assert.equal(relativeTime(s - 300, now), '5分前');
+  assert.equal(relativeTime(s - 7200, now), '2時間前');
+  assert.match(relativeTime(s - 86400 * 3, now), /^11月1[12]日$/);
+  assert.match(relativeTime(Date.UTC(2025, 4, 1) / 1000, now), /^2025年5月1日$/);
+  assert.deepEqual(parseNameRoute('neptune@QL1'), { name: 'neptune', chain: 'QL1' });
+  assert.deepEqual(parseNameRoute('@alice@ID'), { name: 'alice', chain: 'ID' });
+  assert.deepEqual(parseNameRoute('@alice@42Chain'), { name: 'alice', chain: 'ID' }, 'what CAWGRAM shows is also a link');
+  assert.equal(parseNameRoute('alice@ETH'), null);
+  assert.equal(parseNameRoute('<x>@ID'), null);
+});
+
+test('CAWGRAM opens only on its own address (or this PC)', async () => {
+  const { assertCawgramOrigin } = await import('../src/runtime-policy.mjs');
+  assert.doesNotThrow(() => assertCawgramOrigin(new URL('https://cawgram.pages.dev/#/')));
+  assert.doesNotThrow(() => assertCawgramOrigin(new URL('http://127.0.0.1:5173/')));
+  assert.throws(() => assertCawgramOrigin(new URL('http://cawgram.pages.dev/')));
+  assert.throws(() => assertCawgramOrigin(new URL('https://cawgram.pages.dev.evil.test/')));
+  assert.throws(() => assertCawgramOrigin(new URL('https://idgram-trial.pages.dev/')));
+});

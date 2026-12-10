@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.wrangler/
+.dev-d1/
+dev-data/
+wrangler.trial.toml

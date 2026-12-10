@@ -1,0 +1,105 @@
+name: Local NFT SNS UI and Anvil E2E
+
+on:
+  push:
+    paths:
+      - "web/**"
+      - "indexer/**"
+      - ".github/workflows/local-sns.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths:
+      - "web/**"
+      - "indexer/**"
+      - ".github/workflows/local-sns.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-ui:
+    name: Vite build, browser protocol tests, real Anvil posting flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CAWDBP_LOCAL_RPC: http://127.0.0.1:8545
+      CAWDBP_RPC_URL: http://127.0.0.1:8545
+      CAWDBP_TEST_D1: '1'
+    steps:
+      - name: Checkout pinned dependencies
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.8.7
+      - name: Install Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install shared dependencies (repository root, shared/)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile Anchor V2 and Mock IIDP
+        run: forge build
+      - name: Install Indexer dependencies
+        working-directory: indexer
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save
+      - name: Install browser dependencies
+        working-directory: web
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save
+      - name: Install locked simulated D1 test dependencies
+        working-directory: indexer/cloudflare
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run browser signing tests with existing Indexer validator
+        working-directory: web
+        run: npm test
+      - name: Build responsive SNS frontend
+        working-directory: web
+        run: npm run build
+      - name: Start disposable Anvil EVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 --hardfork cancun > "$RUNNER_TEMP/cawdbp-local-ui-anvil.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 -H 'Content-Type: application/json' \
+              --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' \
+              http://127.0.0.1:8545 | grep -q '"result":"0x7a69"'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/cawdbp-local-ui-anvil.log"
+          exit 1
+      - name: Deploy real NFT/Anchor and mint NFT 123
+        working-directory: indexer
+        run: npm run deploy:local
+      - name: Start read-only localhost Indexer bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          node indexer/src/local-dev-server.mjs > "$RUNNER_TEMP/cawdbp-local-indexer.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8787/v1/local/state > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/cawdbp-local-indexer.log"
+          exit 1
+      - name: Create/edit/delete via browser SDK, Indexer and simulated D1
+        run: node indexer/e2e/local-ui-protocol.mjs
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/cawdbp-local-ui-anvil.log" || true
+          cat "$RUNNER_TEMP/cawdbp-local-indexer.log" || true
+

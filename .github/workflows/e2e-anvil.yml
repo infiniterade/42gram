@@ -1,0 +1,141 @@
+name: Anchor V2/V3/V4 + Indexer Anvil E2E
+
+on:
+  push:
+    paths:
+      - "src/CAWDBPAnchorV4Bound.sol"
+      - "src/CawNamesV2.sol"
+      - "web/src/**"
+      - "web/test/bound-web-anvil-e2e.mjs"
+      - "src/CAWDBPAnchorV2.sol"
+      - "src/CAWDBPAnchorV3.sol"
+      - "src/CAWDBPAnchorV4.sol"
+      - "test/mocks/MockCAW.sol"
+      - "validator/**"
+      - "test/mocks/MockIIDPNFT.sol"
+      - "indexer/**"
+      - ".github/workflows/e2e-anvil.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+      - "foundry.toml"
+  pull_request:
+    paths:
+      - "src/CAWDBPAnchorV4Bound.sol"
+      - "src/CawNamesV2.sol"
+      - "web/src/**"
+      - "web/test/bound-web-anvil-e2e.mjs"
+      - "src/CAWDBPAnchorV2.sol"
+      - "src/CAWDBPAnchorV3.sol"
+      - "src/CAWDBPAnchorV4.sol"
+      - "test/mocks/MockCAW.sol"
+      - "validator/**"
+      - "test/mocks/MockIIDPNFT.sol"
+      - "indexer/**"
+      - ".github/workflows/e2e-anvil.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+      - "foundry.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  anvil-e2e:
+    name: Mint / create / transfer / update / replay / delete
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CAWDBP_E2E_RPC: http://127.0.0.1:8545
+    steps:
+      - name: Checkout repository with pinned submodules
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install Foundry (pinned)
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.8.7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install shared dependencies (repository root, shared/)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build both real on-chain contracts
+        run: forge build
+
+      - name: Install indexer dependencies
+        working-directory: indexer
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save
+
+      - name: Start disposable Anvil EVM and await chain ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          anvil --chain-id 31337 --hardfork cancun --host 127.0.0.1 --port 8545 > "$RUNNER_TEMP/cawdbp-anvil.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/cawdbp-anvil.pid"
+          for i in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 -H 'Content-Type: application/json'               --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}'               http://127.0.0.1:8545 | grep -q '"result":"0x7a69"'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/cawdbp-anvil.log"
+          exit 1
+
+      - name: E2E real transactions and independent RPC history reindex
+        working-directory: indexer
+        run: node e2e/anvil.mjs
+
+      - name: E2E Anchor V3 batch sent by a validator
+        working-directory: indexer
+        run: node e2e/anvil-v3.mjs
+
+      - name: Install validator dependencies
+        working-directory: validator
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Validator unit tests
+        working-directory: validator
+        run: npm test
+
+      - name: Build validator Worker
+        working-directory: validator
+        run: npm run build
+
+      - name: E2E validator (PC server and local Cloudflare Worker) on Anvil
+        working-directory: validator
+        run: node e2e/anvil.mjs
+
+      - name: Install Indexer Worker dependencies
+        working-directory: indexer/worker
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: E2E Anchor V4 (testCAW payments and tips) with validator and Indexer (PC and Cloudflare Worker)
+        working-directory: validator
+        run: node e2e/anvil-v4.mjs
+
+      - name: Validator tips out of the name's box (scripts/withdraw-tips.mjs, y/N on stdin)
+        working-directory: validator
+        run: node e2e/withdraw-tips-anvil.mjs
+
+      - name: Install web dependencies (the 42GRAM screen's modules)
+        working-directory: web
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: E2E Anchor V4 Bound with the screen's own modules (deposit, validator, own send, validator choice, withdraw all)
+        env:
+          CAWDBP_E2E_RPC: http://127.0.0.1:8545
+        run: node web/test/bound-web-anvil-e2e.mjs
+
+      - name: Show Anvil logs on failure
+        if: failure()
+        shell: bash
+        run: cat "$RUNNER_TEMP/cawdbp-anvil.log" || true

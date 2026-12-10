@@ -1,0 +1,65 @@
+# CAWGRAM（ID と QL1 を見るだけ）
+
+CAWGRAM は、42 Chainと QL1 にある CAW の投稿を、1つのタイムラインで見る画面です。
+見るだけで、ウォレットの接続も署名もしません。公開の住所は https://cawgram.pages.dev です（2026-11-15 決定）。
+
+## 部品
+
+| 部品 | 場所 | 役目 |
+| --- | --- | --- |
+| 画面 | `web/cawgram.html`、`web/src/cawgram*.mjs` | 2つの Indexer から読み、新しい順に並べる。`npm run build:cawgram` で `web/dist-cawgram/` |
+| ID Indexer | `indexer/worker/`（今あるもの） | `READ_ORIGINS` の CAWGRAM には読み取り（GET）だけを許す。ReCAW の時刻（`blockTimes`）も渡す |
+| QL1 Indexer | `indexer/ql1/`（新しい） | QL1 の CawActions を D1 に読み、タイムライン・投稿・名前・検索を答える Worker（`cawgram-ql1`） |
+| ETH | まだない | 公式の CAW プロトコル（名前は Ethereum、投稿の記録は Base）の本番が始まったら足す |
+
+## QL1 で分かったこと（2026-11-15、記録した全履歴で確認）
+
+- CawActions（`0x95c2…E496`）はソース非公開。操作はまとめ送り（`0x84e33f2f`）で、契約が受け付けた操作ごとに
+  `ActionProcessed(uint64,uint8,bytes32,bytes32)`、はじいた操作に `ActionRejected(…,string)` が出る。
+  全履歴：取引 5,282、操作 5,358（受け付け 4,975・はじき 383）。投稿 859・いいね 2,392・ReCAW 198・フォロー 1,503・解除 23。
+- 2026-02 までは 1 つのアドレス（送り役）がまとめて送り、2026-11 からは使う人が自分で送っている。
+- RPC：`evm-rpc-ql1.mschihuahua.org` は約 1 週間分しか持たず、古い範囲に「何もない」と答える（エラーにならない）。
+  全履歴を持つ `evm-rpc-ql1.foxxone.one` を使い、読むたびに最初の取引が読めることを確かめる。どちらも 1 回 10,000 ブロックまで。
+- 最初のアプリは、すべての投稿に同じ cawId（何もない文字列の keccak256）を、いいねには毎回ちがう cawId を使っていた。
+  そのため投稿は cawId ではなく記録の位置（`seq`）で区別し、いいね・ReCAW は契約と同じく「相手（作者）＋cawId」で投稿に結びつける。
+  昔のいいね・ReCAW の多くはどの投稿も指さない（チェーン上の数え方でも 0）。
+- 返信・引用は CAW Social アプリの決まり（本文の最後の行の `[caw:reply:…]`／`[caw:quote:…]`）。
+
+読み方はコミュニティの「CAW SocialFi（QL1）」（MIT、github.com/QL1-Infinite42-Guppy-Histoire/caw-social-ql1）の解析を参考にしました。
+
+## 試す
+
+```sh
+cd indexer && npm run test:ql1                     # 記録した QL1 の履歴で
+cd indexer/ql1/worker && npm ci && npm test        # Worker（Miniflare）
+cd web && npm test && npm run build:cawgram        # 画面
+```
+
+QL1 の全履歴は `.github/workflows/ql1-dump.yml`（手で動かす）で取り直せます。テスト用の一部は
+`node indexer/ql1/scripts/make-fixture.mjs <dump>` で `indexer/ql1/test/fixtures/` に作ります。
+
+## 本番切替（42GRAM 本番 Indexer を読む）
+
+今の公開 CAWGRAM の ID 側は、試験 Indexer（CAW NAME TEST／testCAW、names-v4）の
+状態 `https://idgram-indexer.infiniterade42.workers.dev/api/names-v4/idgram-state` を読んでいます。
+本番（42 Chain の本番 CAW NAME／本物の CAW、bound-v1）への切替は、設定だけの作業として
+用意してあります。本番コントラクトの住所が決まるまでは切り替えません
+（`web/src/production-contracts.mjs` のロックとは独立に、こちらも住所を書きません）。
+
+1. 本番 Indexer Worker を置く：`indexer/worker/wrangler.production.toml` の
+   プレースホルダー（本番 AnchorV4Bound／CawNamesV2 の住所・コードハッシュ・
+   デプロイブロック、本番 D1 の ID）を実値にし、`npx wrangler deploy -c wrangler.production.toml`。
+   プロファイルは bound-v1（421018）で、`READ_ORIGINS` に `https://cawgram.pages.dev` が
+   入っているため、CAWGRAM からは読み取り（GET）だけができます。
+2. 画面を本番向けにビルドする：`web` で
+   `CAWGRAM_ID_STATE=https://<本番 Indexer のホスト>/api/names-v4/idgram-state npm run build:cawgram:production`。
+   この URL が無い（未デプロイの）うちは、スクリプトが理由を表示して何もビルドしません。
+   QL1 側の読み先は試験・本番で同じです。
+3. `web/dist-cawgram/` を今まで通り `cawgram` プロジェクトへ置く。
+
+## 置き方（本人の PowerShell）
+
+1. ID Indexer を置き直す（`indexer\worker` で `npx wrangler@4.158.0 deploy`）。
+2. QL1 Indexer：`indexer\ql1\worker` で `npx wrangler@4.158.0 d1 create cawgram-ql1` → `wrangler.toml` の `database_id` に書く →
+   `npx wrangler@4.158.0 deploy`。最初の数分で 2025-04-30 からの記録に追いつく。
+3. 画面：`web` で `npx wrangler@4.158.0 pages project create cawgram` → `npx wrangler@4.158.0 pages deploy dist-cawgram --project-name cawgram`。

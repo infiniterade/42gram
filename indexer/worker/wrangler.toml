@@ -1,0 +1,46 @@
+# IDGRAM Indexer Worker: reads Anchor V4 (CAW NAME TEST, testCAW) on Infinite Drive
+# into D1 and serves the snapshot to the IDGRAM screen. No secrets.
+# Needs Workers Paid (CPU time and D1 statements per invocation).
+name = "idgram-indexer"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`) and uploaded as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-indexer"
+database_id = "11cf88fe-d219-4dfb-932f-a14aa165b75d"
+
+# Once a minute: read the new blocks (the first runs catch up from the deployment blocks).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+RPC_URL = "https://evm-rpc.infinitedrive.xyz"
+# Pages that may ask for a sync or a chain read: the published trial page (web/vite.trial.config.mjs).
+ALLOWED_ORIGINS = "https://idgram-trial.pages.dev"
+# Pages that may only read (GET): CAWGRAM shows the ID posts next to QL1's.
+READ_ORIGINS = "https://cawgram.pages.dev"
+CRON_SECONDS = "45"
+
+# The same network profile as indexer/real-post-trial/names-v4-profile.json
+# (same fingerprint); only how many blocks one step reads is smaller here.
+[vars.PROFILE]
+chainId = 421018
+anchorVersion = 4
+genesisBlockHash = "0xcdf6d330ca32a6e9d7597c5cf220d77993793a6ea4bc0d8f723ec71f958741ea"
+anchorAddress = "0xFE28e298aCa69dd245D264C8ed285cdf2aAD2609"
+anchorDeploymentBlock = 4415954
+anchorRuntimeCodeHash = "0x2d0acdfd8add8d866c83a61397edf646b695cb7e00d6fb88f162e7828e406d00"
+chunkSize = 400
+maxBlockCount = 2000
+confirmations = 0
+tokenAddress = "0xe2A80F2354dC9761552209D7Df40A23c804Daa7B"
+collections = [
+  { address = "0x2c18e5b70723C345E02aB5937F8CF75d54DAe556", deploymentBlock = 4389086, runtimeCodeHash = "0xd8ab1bdc0852c99d5af361bf07fce9e93496ec74419b1e5fd6baed14aa7361c9" }
+]

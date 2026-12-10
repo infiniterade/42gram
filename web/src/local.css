@@ -1,0 +1,251 @@
+/* Local SNS (localhost + Anvil) on top of the public demo's CAW design. */
+.main-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
+.compose-owner { font-size: calc(14px * var(--text-scale)); margin-top: 2px; overflow-wrap: anywhere; }
+.compose-owner .muted { font-size: calc(13px * var(--text-scale)); }
+.feed-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.feed-meta-row h2 { font-size: calc(16px * var(--text-scale)); font-weight: 800; }
+.feed-meta-row span { display: inline; font-family: var(--mono); font-size: calc(13px * var(--text-scale)); }
+.network-chip { display: flex; align-items: center; gap: 8px; font-size: calc(13px * var(--text-scale)); font-weight: 700; }
+.state-dot.live { background: #1f9d55; border-color: #1f9d55; }
+.rail .state-dot.live { border-color: var(--rail-ink); }
+.handle { overflow-wrap: anywhere; }
+.wallet-line { margin-top: 8px; font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.wallet-line .handle { color: var(--ink); }
+.profile-panel .post-button.wide { display: block; width: 100%; margin-top: 14px; }
+.profile-panel .outline-button { margin-top: 8px; }
+.profile-tile, .tile-img { overflow: hidden; position: relative; }
+.profile-tile img, .tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.follow-form { margin-top: 14px; display: grid; gap: 8px; }
+.follow-form .outline-button { margin-top: 0; }
+.state-rows { margin: 10px 0 0; display: grid; gap: 2px; }
+.state-rows div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: calc(13px * var(--text-scale)); }
+.state-rows div:last-child { border-bottom: 0; }
+.state-rows dt { color: var(--muted); }
+.state-rows dd { margin: 0; font-family: var(--mono); font-weight: 700; }
+.warn-text { color: #8a5300; }
+[data-theme="night"] .warn-text { color: var(--accent); }
+.sync-error { margin-top: 8px; color: var(--danger); font-size: calc(13px * var(--text-scale)); overflow-wrap: anywhere; }
+.status-panel .small { margin-top: 10px; }
+.status.ok { color: #17663a; font-weight: 700; }
+[data-theme="night"] .status.ok { color: #7ee2a8; }
+.status.error { color: var(--danger); font-weight: 700; }
+.compose-hint { margin-top: 8px; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+/* One line under the post box; the rest behind 「くわしく」 (2026-12-06). */
+.compose-hint summary { cursor: pointer; list-style: none; }
+.compose-hint summary::-webkit-details-marker { display: none; }
+.compose-hint-more { margin-left: 8px; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.compose-hint details p { margin: 6px 0 0; line-height: 1.6; }
+.post-text.deleted { color: var(--muted); font-style: italic; }
+.act.danger:hover { color: var(--danger); background: transparent; }
+.post-button.reply-send { padding: 7px 18px; font-size: calc(14px * var(--text-scale)); }
+@media (max-width: 760px) {
+  .network-chip { display: none; }
+  .feed-meta-row { padding: 12px 16px 10px; }
+}
+/* mainnet.html (read-only): nothing that signs, sends or edits is shown. */
+[data-mode="mainnet-read"] .write-only { display: none !important; }
+/* mainnet-names.html: the stop after a send whose result is not known yet. */
+.pending-box { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: #fde8e8; color: #7a1717; line-height: 1.6; }
+.pending-box p { margin: 0 0 8px; font-weight: 700; }
+.pending-box .pending-deadline { font-weight: 400; }
+/* No photo storage reachable (mainnet-names.html without a photo server): no photo button in the post window. */
+[data-photos="off"] .compose-dialog .tool-button { display: none; }
+.viewer-field select { width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); color: inherit; font: inherit; }
+.viewer-field { margin-top: 12px; }
+/* mainnet-names.html mint screen: the notice and the stop notice above it, the testCAW box in it. */
+#view-top > .demo-notice, #view-top > .pending-box { margin: 12px 24px 0; }
+.trial-fund { display: grid; gap: 8px; justify-items: start; }
+.trial-fund[hidden] { display: none; }
+.trial-fund .field-note { margin: 0; }
+@media (max-width: 720px) {
+  #view-top > .demo-notice, #view-top > .pending-box { margin: 12px 16px 0; }
+}
+.mint-status { margin: 0; }
+.mint-status:empty { display: none; }
+/* Anchor V4: the CAW Deposit in the account panel. */
+.deposit-box { margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.deposit-box .deposit-title { margin: 0; font-size: calc(15px * var(--text-scale)); }
+.deposit-box .state-rows { margin: 0; }
+.deposit-box .form-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+/* Deposit / Withdraw / 全部 Withdraw: words on one line; the row wraps when the panel is narrow. */
+.deposit-box .form-actions .outline-button { width: auto; flex: 1 1 auto; margin-top: 0; padding: 7px 12px; white-space: nowrap; }
+.deposit-box .deposit-status { margin: 0; font-size: calc(13px * var(--text-scale)); }
+.deposit-box .deposit-status:empty { display: none; }
+
+/* Icons: NFTs keep the square tile, an uploaded image is a circle. Behind a
+   picture the tile is transparent, so no dark rim shows at the rounded corners. */
+.tile.tile-img { background: transparent; }
+.tile.tile-photo { border-radius: 50%; }
+
+/* The icon on an account's page opens it large. */
+.tile-zoom { padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 22px; line-height: 0; }
+.tile-zoom:focus-visible { outline: 3px solid var(--focus, var(--navy)); outline-offset: 3px; }
+.tile-zoom .tile-photo { border-radius: 50%; }
+dialog.icon-viewer {
+  max-width: none; width: 100%; height: 100%; max-height: none; margin: 0; padding: 0;
+  border-radius: 0; background: transparent; box-shadow: none; color: #fff;
+}
+dialog.icon-viewer::backdrop { background: rgba(10, 10, 18, .88); }
+.icon-viewer-figure {
+  margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px; padding: 56px 16px 24px; box-sizing: border-box;
+}
+.icon-viewer-figure img {
+  width: min(80vmin, 560px); height: min(80vmin, 560px); object-fit: contain;
+  border-radius: 24px; background: #000; display: block;
+}
+.icon-viewer-figure img.round { border-radius: 50%; object-fit: cover; }
+.icon-viewer-caption { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: calc(14px * var(--text-scale)); font-weight: 700; }
+.icon-viewer-link { color: var(--accent, #fac237); text-underline-offset: 3px; }
+.icon-viewer-close {
+  position: fixed; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 26px; line-height: 1; cursor: pointer;
+}
+.icon-viewer-close:hover { background: rgba(255, 255, 255, .24); }
+.icon-viewer-close:focus-visible { outline: 3px solid #fac237; outline-offset: 2px; }
+
+/* Settings screen (#/settings): language, timezone, hidden list. */
+.settings-view { display: grid; gap: 14px; padding: 16px 4px; max-width: 560px; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-label { font-weight: 600; }
+.settings-select { max-width: 60%; padding: 6px 8px; }
+.settings-note { opacity: 0.75; font-size: 0.9em; line-height: 1.6; margin: 0; }
+.hidden-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hidden-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hidden-what { overflow-wrap: anywhere; }
+
+/* The 「…」 menu at the end of a post's action row (edit, delete, copy ID, hide). */
+details.post-more { position: relative; }
+details.post-more > summary { list-style: none; cursor: pointer; font-size: calc(18px * var(--text-scale)); line-height: 1; letter-spacing: 1px; }
+details.post-more > summary::-webkit-details-marker { display: none; }
+.post-more-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30;
+  display: flex; flex-direction: column; align-items: stretch; min-width: 200px; padding: 6px;
+  background: var(--page); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(21, 20, 38, 0.16);
+}
+.post-more-menu .act { justify-content: flex-start; border-radius: 8px; width: 100%; text-align: left; white-space: nowrap; }
+.post-more-menu .act.danger { color: var(--danger); }
+
+/* Blocks (42GRAM screen feature). */
+.block-notice { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); color: var(--ink); font-size: calc(13px * var(--text-scale)); line-height: 1.6; }
+.outline-chip.danger-chip { color: var(--danger); border-color: var(--danger); }
+
+/* Account page: フォロー and the 「…」 menu on one line; words never break inside a button. */
+.account-actions { align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.account-actions > button { white-space: nowrap; }
+.account-actions details.post-more { margin-left: 0; }
+
+/* The message of a reply / like / ReCAW / follow, on the post where it was pressed. */
+.card-status { margin: 8px 0 0; font-size: calc(13px * var(--text-scale)); line-height: 1.6; }
+.reply-box .card-status { margin: 8px 2px 0; }
+
+/* 引用 ReCAW: the quoted post inside a post, and the ReCAW menu under its button. */
+.quote-card { display: block; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; color: inherit; text-decoration: none; }
+a.quote-card:hover { background: var(--surface); }
+.quote-card .quote-head { margin: 0; font-size: calc(13px * var(--text-scale)); }
+.quote-card .quote-text { margin: 4px 0 0; font-size: calc(14px * var(--text-scale)); white-space: pre-wrap; overflow-wrap: anywhere; }
+.quote-card .quote-text.deleted { color: var(--muted); }
+/* The quoted post's photos: a small grid, like the post's own. */
+.quote-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 8px; border-radius: 12px; overflow: hidden; }
+.quote-photos.count-1 { grid-template-columns: 1fr; }
+.quote-photo { display: block; aspect-ratio: 16 / 9; background: var(--surface); min-height: 0; }
+.quote-photos.count-1 .quote-photo { max-height: 260px; }
+.quote-photos.count-2 .quote-photo { aspect-ratio: 1 / 1; max-height: 200px; }
+.quote-photos.count-3 .quote-photo:first-child { grid-row: span 2; aspect-ratio: auto; }
+.quote-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.quote-photo-missing { display: grid; place-items: center; height: 100%; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+.compose-dialog-extra .quote-card { margin-top: 8px; }
+.compose-dialog-extra .quote-already { margin: 6px 0 0; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+details.recaw-menu { position: relative; margin-left: 0; }
+details.recaw-menu > summary { font-size: calc(13px * var(--text-scale)); letter-spacing: 0; }
+details.recaw-menu .post-more-menu { left: 0; right: auto; min-width: 160px; }
+details.recaw-menu.active > summary { color: var(--ink); }
+details.recaw-menu.active > summary svg { color: var(--mark); }
+
+/* The side panel's CAW NAME: opens 「CAW NAME を切り替える」. */
+.profile-switch { cursor: pointer; border-radius: 8px; min-width: 0; }
+@media (hover: hover) { .profile-switch:hover .profile-name { text-decoration: underline; text-underline-offset: 3px; } }
+.profile-switch:focus-visible { outline: 3px solid var(--focus, var(--navy)); outline-offset: 3px; }
+
+/* Header photo (3:1) across the top of the account page, like X; the icon overlaps its lower edge. */
+.account-banner { display: block; margin: -20px -24px 0; aspect-ratio: 3 / 1; background: var(--surface); overflow: hidden; }
+.account-banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.has-banner .account-top { margin-top: -42px; position: relative; }
+.has-banner .account-top .tile-xl { box-shadow: 0 0 0 4px var(--page); }
+.has-banner .account-actions { padding-top: 50px; }
+/* The editor's preview of it. */
+.header-preview { margin-top: 4px; aspect-ratio: 3 / 1; border-radius: 10px; overflow: hidden; background: var(--surface); display: grid; place-items: center; }
+.header-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.header-preview-empty { font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+.header-field .avatar-buttons { margin-top: 6px; }
+@media (max-width: 760px) {
+  .account-banner { margin: -16px -16px 0; }
+  .has-banner .account-top { margin-top: -34px; }
+  .has-banner .account-actions { padding-top: 40px; }
+}
+
+/* 「プロフィールを編集」 as a window, like X: × / title / 保存する on top, the header photo
+   with the icon over its lower edge, then the buttons, 表示名 and 自己紹介. */
+dialog.profile-dialog { max-width: 600px; padding: 0; align-self: start; margin-top: 5vh; max-height: 90vh; overflow: auto; }
+.profile-dialog-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: var(--page); }
+.profile-dialog-head h2 { flex: 1; min-width: 0; font-size: calc(20px * var(--text-scale)); }
+.profile-dialog .profile-status { margin: 0 16px; }
+.profile-dialog .profile-status:empty { display: none; }
+.profile-dialog .profile-form { margin: 0; padding: 0 16px 18px; gap: 12px; }
+.profile-visual { position: relative; margin: 0 -16px 46px; }
+.profile-visual .header-preview { margin: 0; border-radius: 0; }
+.profile-visual #avatar-preview { position: absolute; left: 16px; bottom: -42px; width: 84px; height: 84px; flex-basis: 84px; box-shadow: 0 0 0 4px var(--page); }
+.profile-dialog .avatar-picker { margin-top: 4px; }
+@media (max-width: 760px) {
+  dialog.profile-dialog { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
+}
+
+/* 「この端末で投稿する」 and 「投稿用の鍵を許可する」 (posting-key-view.mjs). */
+.key-view .key-part { display: grid; gap: 10px; }
+.key-view .section-title { padding: 14px 0 4px; }
+.key-subtitle { margin: 6px 0 0; font-size: calc(15px * var(--text-scale)); }
+.key-facts, .key-steps { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; font-size: 0.9em; line-height: 1.6; }
+.key-line, .key-status, .key-question, .key-item p { margin: 0; line-height: 1.6; }
+.key-question { font-weight: 700; overflow-wrap: anywhere; }
+.key-address, .key-link { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; }
+.key-link { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--surface); user-select: all; }
+.key-status { padding: 8px 10px; border-radius: 10px; background: var(--surface); }
+.key-status.ok, .key-item-status.ok { color: var(--ink); font-weight: 600; }
+.key-qr { margin: 4px 0 0; }
+.key-qr svg { width: 200px; height: 200px; display: block; border-radius: 6px; }
+.key-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.key-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; justify-items: start; }
+.key-item-head { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.key-form { display: grid; gap: 12px; }
+.key-form .field { display: grid; gap: 4px; }
+.key-scope { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: grid; gap: 6px; margin: 0; }
+.key-scope-row { display: flex; align-items: center; gap: 8px; }
+/* 1 日の上限 (posting-key-view.mjs): the words never break; the number box takes what is left. */
+.key-cap .key-scope-row { flex-wrap: wrap; }
+.key-cap .key-scope-row > span { white-space: nowrap; }
+.key-cap .key-scope-row input[type="text"] { flex: 1 1 120px; min-width: 0; max-width: 220px; }
+.key-cap-warn { margin: -2px 0 2px 26px; color: var(--danger, #b42318); }
+.key-link-button { margin-top: 8px; display: inline-block; text-align: center; }
+.settings-note.error { color: var(--danger); opacity: 1; }
+.key-view .form-actions { justify-content: flex-start; flex-wrap: wrap; }
+.key-view .form-actions > * { white-space: nowrap; }
+.key-view .form-actions a.outline-chip { text-decoration: none; display: inline-flex; align-items: center; }
+/* The testnet site (docs/TESTNET.md): its mark in the notice line, and 「testCAW をもらう」 in CAW Deposit. */
+.testnet-badge { background: #c62828; color: #fff; padding: 0 .4em; border-radius: 4px; letter-spacing: .04em; }
+.testcaw-claim { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.testcaw-claim-note { color: var(--muted); font-size: calc(12px * var(--text-scale)); }
+
+/* 🔔 next to フォロー中 (a round icon button), and ホーム's すべて / フォロー中 tabs (2026-12-06). */
+.bell-button { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; }
+.bell-button svg { width: 20px; height: 20px; }
+.bell-button.on { color: var(--accent); border-color: var(--accent); }
+.home-tabs { border-bottom: 1px solid var(--line); }
+/* A message under the post box (送り役が使えません) starts where the box does, not further in. */
+.compose-body .status { padding-left: 0; margin: 6px 0 0; }

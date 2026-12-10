@@ -1,0 +1,1153 @@
+/* 42GRAM colours, three choices (theme.mjs, remembered in the browser):
+   からし (day, the default): white page, navy text, CAW mustard as the brand
+     surface (rail, buttons, marks).
+   青 (blue): the same page with a blue like Twitter's or Telegram's, white type on it.
+   夜 (night): everything dark, the rail too; mustard buttons and marks.
+   --accent is the brand colour (buttons, marks), --on-accent the type on it;
+   --rail-* colour the menu on the left (the bar at the top on phones). */
+@import '@fontsource/space-mono/400.css';
+@import '@fontsource/space-mono/700.css';
+
+:root,
+[data-theme="day"] {
+  --accent: #fac237;
+  --accent-press: #e9ad17;
+  --on-accent: #151426;
+  --mark: #e9ad17;
+  --navy: #151426;
+  --page: #ffffff;
+  --surface: #f6f5f9;
+  /* Type: near-black and a deeper grey, as clear as X's (2026-11-22). Navy stays the brand colour. */
+  --ink: #0f1419;
+  --muted: #536471;
+  --line: #e6e4ee;
+  --tint: #fff3cc;
+  --tint-ink: #151426;
+  --tile: #151426;
+  --tile-ink: #fac237;
+  --danger: #b42318;
+  --focus: #151426;
+  --rail-bg: #fac237;
+  --rail-ink: #151426;
+  --rail-line: transparent;
+  --rail-hover: rgba(21, 20, 38, .08);
+  --rail-current-bg: #151426;
+  --rail-current-ink: #fac237;
+  --rail-post-bg: #151426;
+  --rail-post-ink: #ffffff;
+  --rail-post-hover: #2a2945;
+  color-scheme: light;
+}
+[data-theme="blue"] {
+  --accent: #1d9bf0;
+  --accent-press: #1a8cd8;
+  --on-accent: #ffffff;
+  --mark: #1d9bf0;
+  --tint: #e8f5fd;
+  --tint-ink: #0f1419;
+  --tile-ink: #1d9bf0;
+  /* A little deeper than the buttons, for the rail's small type. */
+  --rail-bg: #1a8cd8;
+  --rail-ink: #ffffff;
+  --rail-hover: rgba(255, 255, 255, .16);
+  --rail-current-bg: #ffffff;
+  --rail-current-ink: #0b5fa5;
+  --rail-post-bg: #ffffff;
+  --rail-post-ink: #0f1419;
+  --rail-post-hover: #e8f5fd;
+  color-scheme: light;
+}
+[data-theme="night"] {
+  --thread: #3d3a5e;
+  --page: #151426;
+  --surface: #1d1c34;
+  --ink: #f5f2e8;
+  --muted: #a9a7c0;
+  --line: #2d2b48;
+  --tint: #332d1c;
+  --tint-ink: #fac237;
+  --tile: #fac237;
+  --tile-ink: #151426;
+  --danger: #ff8a80;
+  --focus: #fac237;
+  --mark: #fac237;
+  --rail-bg: #0e0d1c;
+  --rail-ink: #f5f2e8;
+  --rail-line: #2d2b48;
+  --rail-hover: rgba(255, 255, 255, .08);
+  --rail-current-bg: #fac237;
+  --rail-current-ink: #151426;
+  --rail-post-bg: #fac237;
+  --rail-post-ink: #151426;
+  --rail-post-hover: #e9ad17;
+  color-scheme: dark;
+}
+
+/* 文字の大きさ (theme.mjs; 設定): every text size is a multiple of --text-scale,
+   except the wordmark and the letter in the account tiles. */
+:root { --text-scale: 1; }
+html[data-text="smaller"] { --text-scale: .93; }
+html[data-text="larger"] { --text-scale: 1.1; }
+html[data-text="largest"] { --text-scale: 1.2; }
+
+:root {
+  --thread: #d9d6c8;
+  /* Mac and iPhone: Hiragino. Windows: BIZ UDPGothic (a universal-design face, in
+     Windows 10 and later; decided 2026-11-22 as easier to read than the thinner
+     Yu Gothic or Noto Sans JP there), then Meiryo. Others: Noto Sans JP or the system's. */
+  --sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", Meiryo, "Noto Sans JP", system-ui, sans-serif;
+  --mono: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--sans);
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+/* Windows draws Japanese thin: a hairline stroke in each text's own colour makes it
+   as dark and clear as X's (decided 2026-11-22). Light themes only (light type on a
+   dark page already reads heavier), and never on the wordmark. */
+[data-theme="day"] body, [data-theme="blue"] body { -webkit-text-stroke: .25px currentColor; }
+.wordmark, .rail-brand { -webkit-text-stroke: 0; }
+[hidden] { display: none !important; }
+/* Mustard runs from the left edge into the rail; the rest of the page is plain. */
+body { margin: 0; min-width: 320px; background: linear-gradient(90deg, var(--rail-bg) 0 50%, var(--page) 50% 100%); }
+h1, h2, h3, p, ul { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: 12px; top: -60px; background: var(--navy); color: var(--accent); padding: 8px 14px; border-radius: 8px; z-index: 10; }
+.skip-link:focus { top: 12px; }
+.muted { color: var(--muted); }
+.small { font-size: calc(13px * var(--text-scale)); }
+
+/* Layout: rail | timeline | side panel, about as wide as X (275 / 600–640 / 350; 2026-11-22). */
+.shell {
+  display: grid;
+  grid-template-columns: 275px minmax(0, 640px) 350px;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+/* The rail is the one loud element: solid brand colour (mustard or blue), or dark at night. */
+.rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--rail-bg);
+  color: var(--rail-ink);
+  border-right: 1px solid var(--rail-line);
+  padding: 34px 26px 26px;
+  display: flex;
+  flex-direction: column;
+}
+.wordmark {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: -1px;
+  text-decoration: none;
+}
+.rail-tagline { margin-top: 10px; font-size: calc(13px * var(--text-scale)); font-weight: 600; }
+/* "CAW Social" under the wordmark, the same width as "42GRAM": both are Space
+   Mono (every letter the same width), so this size and spacing make the ink of
+   the ten letters start and end where the wordmark's six do (measured in Chrome:
+   42GRAM's glyphs run from 1px to 127.2px; CAW Social's at 19px from 0 to
+   115.7px, plus 9 gaps of letter-spacing). */
+.rail-brand {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1;
+  letter-spacing: 1.17px;
+  margin: 8px 0 0 1px;
+  white-space: nowrap;
+}
+/* 2026-12-09 (owner): 42GRAM, CAW Social and the site's line (42 Chain Testnet) are one link home,
+   on a light tint of the rail's ink so it reads as a button; a little darker under the pointer. */
+.brand-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  color: inherit;
+  text-decoration: none;
+  padding: 10px 12px;
+  margin: -10px -12px 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  transition: background-color 0.15s;
+}
+.brand-link:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+.brand-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.brand-link .rail-tagline { display: block; }
+.rail-nav { display: grid; gap: 4px; margin-top: 40px; }
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 700;
+  text-decoration: none;
+}
+.rail-link svg { width: 24px; height: 24px; flex: 0 0 24px; }
+/* A long label (「CAW NAME をミント」) wraps at its space, not inside a word. */
+.rail-link .label { word-break: keep-all; overflow-wrap: anywhere; line-height: 1.25; }
+.nav-badge {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--rail-current-bg);
+  color: var(--rail-current-ink);
+  font-family: var(--mono);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 700;
+  text-align: center;
+  /* Two or three digits stay on one line (in the phone's bottom bar the badge is narrow). */
+  white-space: nowrap;
+}
+.rail-link.current .nav-badge { background: var(--rail-current-ink); color: var(--rail-current-bg); }
+.rail-link:hover { background: var(--rail-hover); }
+.rail-link.current { background: var(--rail-current-bg); color: var(--rail-current-ink); }
+/* 「アバターを作る ↗」: another site, opened in a new tab. */
+.nav-ext { font-size: .8em; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.rail-post {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; margin-top: 18px; padding: 13px 18px; border: 0; border-radius: 999px;
+  background: var(--rail-post-bg); color: var(--rail-post-ink); font-size: calc(17px * var(--text-scale)); font-weight: 800;
+}
+.rail-post svg { width: 22px; height: 22px; flex: 0 0 22px; }
+.rail-post:hover { background: var(--rail-post-hover); }
+.rail-foot { margin-top: auto; display: grid; gap: 14px; }
+/* 配色: からし / 青 / 夜 (theme.mjs). */
+.theme-choice { justify-self: start; display: inline-flex; border: 2px solid var(--rail-ink); border-radius: 999px; padding: 2px; gap: 2px; }
+.theme-choice button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 4px 11px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 700;
+  color: var(--rail-ink);
+}
+.theme-choice button:hover { background: var(--rail-hover); }
+.theme-choice button[aria-pressed="true"] { background: var(--rail-current-bg); color: var(--rail-current-ink); }
+.rail :focus-visible { outline-color: var(--rail-ink); }
+.manifesto-credit { font-size: calc(12px * var(--text-scale)); font-weight: 600; }
+.manifesto-credit a { text-underline-offset: 3px; }
+.side-credit { display: none; color: var(--muted); }
+
+/* Timeline column */
+main { min-width: 0; border-right: 1px solid var(--line); outline: none; background: var(--page); }
+.main-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+  padding: 18px 24px 0;
+}
+.main-head h1 { font-size: calc(22px * var(--text-scale)); font-weight: 800; }
+/* 「← 掲示板に戻る」 after coming from 42GRAM BBS to mint or Deposit (bbs-return.mjs). */
+.board-return {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: -8px -8px 10px; padding: 6px 8px 6px 14px; border-radius: 12px; background: var(--surface);
+  font-size: calc(14px * var(--text-scale)); font-weight: 800;
+}
+.board-return a { color: var(--ink); text-underline-offset: 3px; }
+.board-return-close { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 4px 8px; cursor: pointer; border-radius: 999px; }
+.board-return-close:hover { background: var(--page); }
+.filters { display: flex; gap: 6px; margin-top: 10px; }
+.filter {
+  border: 0;
+  background: transparent;
+  padding: 10px 10px 12px;
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 4px solid transparent;
+}
+.filter:hover { color: var(--ink); }
+.filter.selected { color: var(--ink); font-weight: 800; border-bottom-color: var(--accent); }
+
+.demo-notice {
+  margin: 14px 24px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--tint-ink);
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.6;
+}
+.demo-notice strong { margin-right: 6px; }
+/* The home notices in one slim line; 「くわしく」 opens the full text. */
+.site-notes { margin: 12px 24px 0; border-radius: 12px; background: var(--tint); color: var(--tint-ink); font-size: calc(13px * var(--text-scale)); line-height: 1.6; }
+.site-notes > summary { display: flex; align-items: baseline; gap: 10px; padding: 7px 14px; cursor: pointer; list-style: none; }
+.site-notes > summary::-webkit-details-marker { display: none; }
+.site-notes-line { flex: 1; min-width: 0; }
+.site-notes-tail { margin-left: 8px; }
+/* The rehearsal's line already names the 通し稽古: the tail waits in 「くわしく」, so it stays one line. */
+.site-notes-line:has(.site-notes-dot) .site-notes-tail { display: none; }
+.site-notes-more { flex: 0 0 auto; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.site-notes-more::after { content: 'くわしく'; }
+.site-notes[open] .site-notes-more::after { content: 'とじる'; }
+.site-notes > summary:focus-visible { outline: 3px solid var(--focus, var(--navy)); outline-offset: -3px; border-radius: 12px; }
+.site-notes-body { padding: 0 14px 10px; }
+.site-notes-body p { margin: 0; padding-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.site-notes-body p + p { margin-top: 8px; }
+.site-notes-body strong { margin-right: 6px; }
+.demo-notice a { font-weight: 700; text-underline-offset: 3px; white-space: nowrap; }
+/* The testnet's 「はじめに」: where to get TEST42 and testCAW, under the notice line (2026-12-09). */
+.testnet-start { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 24px 0; font-size: calc(13px * var(--text-scale)); line-height: 1.5; }
+.testnet-start-lead { font-weight: 700; }
+.outline-chip.testnet-start-chip { padding: 4px 12px; font-size: calc(13px * var(--text-scale)); text-decoration: none; color: inherit; white-space: nowrap; }
+.outline-chip.testnet-start-chip:disabled { opacity: .5; }
+.testnet-start .connect-status { flex-basis: 100%; margin: 0; }
+.testnet-start-note { flex-basis: 100%; color: var(--muted); font-size: calc(12px * var(--text-scale)); }
+
+/* Account tiles echo the CAW NAME card: navy square, mustard letter. */
+.tile {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--tile);
+  color: var(--tile-ink);
+  font-family: var(--mono), var(--sans);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1;
+}
+.tile-large { width: 60px; height: 60px; flex-basis: 60px; border-radius: 16px; font-size: 26px; }
+.tile { overflow: hidden; }
+.tile > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-picker { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
+.avatar-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.field-note { font-size: calc(12px * var(--text-scale)); font-weight: 400; color: var(--muted); }
+/* Under 「MetaMask アプリで開く」: the address to open in MetaMask's browser when the link does not open the app. */
+.metamask-fallback { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.nft-box { margin-top: 8px; }
+.nft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-top: 6px; max-height: 300px; overflow-y: auto; padding: 2px; }
+.nft-option {
+  position: relative; display: grid; gap: 4px; padding: 4px; border: 2px solid transparent; border-radius: 12px;
+  background: var(--page); text-align: left; font-weight: 600; color: var(--ink);
+}
+.nft-option:hover { border-color: var(--line); }
+.nft-option[aria-pressed="true"] { border-color: var(--accent); background: var(--tint); }
+.nft-option img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; display: block; background: var(--surface); }
+.nft-option-missing { width: 100%; aspect-ratio: 1 / 1; border-radius: 8px; display: grid; place-items: center; background: var(--surface); font-weight: 700; color: var(--muted); }
+.nft-option-name { font-size: calc(11px * var(--text-scale)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nft-tag { position: absolute; top: 8px; right: 8px; padding: 1px 5px; border-radius: 4px; background: var(--navy); color: var(--accent); font-size: calc(10px * var(--text-scale)); font-weight: 800; }
+.nft-manual { margin-top: 8px; font-weight: 600; }
+.nft-manual summary { cursor: pointer; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+.nft-manual .field { margin-top: 8px; }
+.tile.tone-green { background: #1f6f5c; color: #fff; }
+.tile.tone-orange { background: #c2571f; color: #fff; }
+.tile.tone-blue { background: #2f5aa8; color: #fff; }
+/* More colours for the tiles of accounts without a picture (main.mjs toneOf, 2026-12-06). */
+.tile.tone-purple { background: #6a4fb3; color: #fff; }
+.tile.tone-rose { background: #b2456d; color: #fff; }
+.tile.tone-teal { background: #1d7486; color: #fff; }
+/* A number of three digits or more: a little smaller, so it fits. */
+.tile.tile-long { font-size: 14px; letter-spacing: -0.04em; }
+.tile-large.tile-long { font-size: 19px; }
+.tile-xl.tile-long { font-size: 26px; }
+
+/* Composer */
+.composer { display: flex; gap: 14px; padding: 18px 24px 8px; }
+.composer > .tile-link { flex: 0 0 auto; align-self: flex-start; }
+.compose-body { flex: 1; min-width: 0; }
+#post-text {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  resize: none;
+  min-height: 56px;
+  padding: 8px 0;
+  font-size: calc(18px * var(--text-scale));
+  line-height: 1.6;
+  field-sizing: content;
+  max-height: 320px;
+}
+#post-text::placeholder { color: var(--muted); }
+#post-text:focus-visible { outline: none; }
+.compose-body:focus-within .compose-bar { border-top-color: var(--accent); }
+.compose-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 2px solid var(--line);
+  padding-top: 10px;
+  margin-top: 6px;
+}
+.tool-button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: calc(14px * var(--text-scale));
+  padding: 6px 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tool-button:hover, .tool-button[aria-expanded="true"] { background: var(--tint); color: var(--tint-ink); }
+.tool-button svg { width: 18px; height: 18px; }
+.char-count { margin-left: auto; font-family: var(--mono); font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.char-count.error { color: var(--danger); font-weight: 700; }
+.post-button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+  font-size: calc(15px * var(--text-scale));
+  padding: 9px 22px;
+}
+.post-button:hover:not(:disabled) { background: var(--accent-press); }
+.edit-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--tint);
+  color: var(--tint-ink);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 700;
+}
+.edit-hint[hidden] { display: none; }
+.link-button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: calc(14px * var(--text-scale));
+  padding: 6px 10px;
+  border-radius: 8px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link-button:hover { background: var(--surface); }
+.media-editor { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--surface); }
+.media-editor[hidden] { display: none; }
+.media-note { font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.media-inputs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.media-inputs input, .media-inputs select, .field input, .field textarea {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  padding: 8px 10px;
+  font-size: calc(14px * var(--text-scale));
+}
+.media-inputs input[type="text"] { flex: 1 1 220px; }
+.media-inputs input[type="number"] { width: 150px; }
+.media-list { list-style: none; padding: 0; margin: 8px 0 4px; display: flex; flex-wrap: wrap; gap: 8px; }
+.media-list:empty { display: none; }
+.media-thumb { position: relative; width: 96px; height: 96px; border-radius: 12px; overflow: hidden; background: var(--surface); }
+.media-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-remove {
+  position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 50%;
+  background: rgba(21, 20, 38, .78); color: #fff; font-size: calc(16px * var(--text-scale)); line-height: 1;
+}
+.thumb-remove:hover { background: var(--navy); }
+.composer.dropping { outline: 3px dashed var(--accent); outline-offset: -6px; border-radius: 16px; }
+.post-media { display: grid; gap: 4px; margin-top: 10px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
+.post-media.count-2, .post-media.count-4 { grid-template-columns: 1fr 1fr; }
+.post-media.count-3 { grid-template-columns: 1fr 1fr; }
+.post-media.count-3 .media-frame:first-child { grid-row: span 2; }
+.media-frame { display: block; background: var(--surface); min-height: 0; }
+.media-frame img { display: block; width: 100%; height: 100%; max-height: 420px; object-fit: cover; }
+.post-media.count-2 img, .post-media.count-3 img, .post-media.count-4 img { aspect-ratio: 1 / 1; max-height: 260px; }
+.post-media.count-3 .media-frame:first-child img { aspect-ratio: auto; max-height: none; }
+/* A single photo keeps a fixed 4:3 box, so the page does not move while it loads. */
+.post-media.count-1 .media-frame { aspect-ratio: 4 / 3; }
+.post-media.count-1 .media-frame img { max-height: none; }
+.media-missing { display: grid; place-items: center; min-height: 90px; padding: 12px; font-size: calc(13px * var(--text-scale)); color: var(--muted); text-align: center; }
+.media-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: calc(12px * var(--text-scale));
+}
+.composer-note { display: none; }
+.composer-note.error { display: block; margin: 0 24px; color: var(--danger); font-size: calc(13px * var(--text-scale)); }
+.status { margin: 0 24px; min-height: 0; font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.status:empty { display: none; }
+/* 「CAW NAME を切り替える」 / 「CAW NAME をミントする」 in a message: links to those pages, in the message's colour. */
+.status a { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.status { padding: 2px 0 10px; }
+[data-view="home"] .status { padding-left: 58px; }
+.status.error { color: var(--danger); }
+.feed-meta { border-top: 1px solid var(--line); }
+.feed-meta span { display: none; }
+.filter-note { padding: 10px 24px; border-top: 1px solid var(--line); font-size: calc(13px * var(--text-scale)); font-weight: 700; color: var(--muted); }
+.filter-note[hidden] { display: none; }
+.filter-note + .feed-meta { border-top: 0; }
+
+/* Timeline rows: plain rows split by hairlines, not boxed cards. */
+.post-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 16px 24px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.post-card > .tile { grid-column: 1; align-self: start; }
+/* Reply trees on the home timeline: each level is indented; lines run from
+   a post to its replies, ending at each reply's icon ("├", "└"). */
+.post-card { position: relative; }
+.post-card.thread-continues { border-bottom-color: transparent; padding-bottom: 6px; }
+.post-card.thread-reply { padding-top: 10px; }
+.post-card.thread-depth-1 { padding-left: 60px; }
+.post-card.thread-depth-2 { padding-left: 96px; }
+.post-card.thread-depth-3 { padding-left: 132px; }
+.thread-line { position: absolute; pointer-events: none; }
+/* Placed against the whole card, not the text column. */
+.post-card.post-card > .thread-line:not(.tile) { grid-column: auto; grid-row: auto; }
+.thread-line.full { top: 0; bottom: 0; width: 2px; background: var(--thread); }
+.thread-line.down { top: 64px; bottom: 0; width: 2px; background: var(--thread); }
+.thread-reply > .thread-line.down { top: 58px; }
+.thread-line.elbow { top: 0; height: 33px; width: 15px; border-left: 2px solid var(--thread); border-bottom: 2px solid var(--thread); border-bottom-left-radius: 12px; }
+.thread-line.up { top: 0; height: 14px; width: 2px; background: var(--thread); }
+.thread-line.lv-0 { left: 45px; }
+.thread-line.lv-1 { left: 81px; }
+.thread-line.lv-2 { left: 117px; }
+.thread-line.lv-3 { left: 153px; }
+/* Tap a post to open its page; the post you are on stands out. */
+.post-card.openable { cursor: pointer; }
+@media (hover: hover) { .post-card.openable:hover { background-color: color-mix(in srgb, var(--surface) 70%, transparent); } }
+.post-card.openable:focus-visible { outline: 3px solid var(--focus, var(--navy)); outline-offset: -3px; }
+.post-card.post-focus .post-text { font-size: calc(19px * var(--text-scale)); line-height: 1.6; }
+.post-page-head { padding: 10px 24px 4px; }
+.post-page-head .back-link { margin: 0; border: 0; background: transparent; padding: 4px 0; cursor: pointer; }
+a.post-time { color: var(--muted); text-decoration: none; }
+a.post-time:hover { text-decoration: underline; text-underline-offset: 3px; }
+.thread-toggle {
+  justify-self: start; margin: 2px 0 2px -8px; padding: 4px 10px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--muted); font-size: calc(13px * var(--text-scale)); font-weight: 700;
+}
+.thread-toggle:hover { background: var(--surface); color: var(--ink); }
+.thread-toggle[aria-expanded="false"] { color: var(--ink); }
+.post-card > :not(.tile):not(.tile-link) { grid-column: 2; min-width: 0; }
+.post-card > .post-context { margin-bottom: 4px; }
+.post-context { font-size: calc(13px * var(--text-scale)); font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.post-context svg { width: 15px; height: 15px; }
+.post-head { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; min-width: 0; }
+.post-name { font-weight: 800; font-size: calc(15px * var(--text-scale)); }
+.post-handle { font-size: calc(14px * var(--text-scale)); color: var(--muted); overflow-wrap: anywhere; }
+.post-time { font-size: calc(14px * var(--text-scale)); color: var(--muted); }
+.post-tag {
+  font-size: calc(11px * var(--text-scale));
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.reply-ref { font-size: calc(13px * var(--text-scale)); color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-text { margin-top: 4px; font-size: calc(15px * var(--text-scale)); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A link to 42GRAM BBS in a post (「42GRAM に投稿する」 from the board, docs/BBS.md). */
+.post-text a.board-link { color: #1660c9; text-decoration: underline; text-underline-offset: 3px; }
+[data-theme="night"] .post-text a.board-link { color: #7cb4ff; }
+/* 翻訳 (docs/TRANSLATION.md 「42GRAM」): the row under a post's words, translated words, and the
+   page's one notice when a translation needs a download. */
+.post-tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+.post-tr-button {
+  border: 0; background: none; padding: 2px 0; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.post-tr-button:hover { color: var(--ink); }
+.post-tr-note.error { color: #c0392b; }
+.post-text.translated, .quote-text.translated { border-left: 3px solid var(--line); padding-left: 8px; }
+.post-tr-offer:empty { display: none; }
+.post-tr-offer { margin: 12px 16px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: calc(13px * var(--text-scale)); }
+.settings-check { width: 20px; height: 20px; }
+/* Older text chips (local SNS until it shows images) sit in a plain row. */
+.post-media:has(.media-chip) { display: flex; flex-wrap: wrap; gap: 6px; border: 0; border-radius: 0; }
+.media-chip {
+  font-family: var(--mono);
+  font-size: calc(12px * var(--text-scale));
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+/* Icons and counts only, spread along the row like X (2026-12-06; the labels stay for screen readers). */
+.post-actions { display: flex; align-items: center; justify-content: space-between; gap: 2px; margin: 6px 0 0 -10px; max-width: 520px; }
+.act .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.post-actions .act-quiet, .post-actions .act-bookmark { margin-left: 0; }
+.act {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 700;
+}
+.act svg { width: 19px; height: 19px; flex: 0 0 19px; }
+.act .count { font-family: var(--mono); font-weight: 400; }
+.act:hover:not(:disabled) { background: var(--tint); color: var(--tint-ink); }
+.act.active { color: var(--ink); }
+.act.active svg { color: var(--mark); }
+.act:disabled { opacity: 1; cursor: default; }
+.act-quiet { margin-left: auto; }
+/* ブックマーク: an icon only at the right of the row, like X (the label stays for screen readers). */
+.act-bookmark { margin-left: auto; }
+.act-bookmark + .act-quiet { margin-left: 0; }
+.act-bookmark .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bookmarks-head { display: flex; align-items: center; gap: 16px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
+.bookmarks-note { margin: 0; flex: 1; color: var(--muted); font-size: calc(13px * var(--text-scale)); line-height: 1.6; }
+.bookmarks-head .bookmarks-clear { margin: 0; width: auto; flex: 0 0 auto; padding: 6px 14px; font-size: calc(13px * var(--text-scale)); }
+.act-text { font-weight: 600; color: var(--muted); }
+.post-card.just-posted { animation: just-posted 2.4s ease-out; }
+@keyframes just-posted { 0%, 35% { background-color: var(--tint); } 100% { background-color: transparent; } }
+.empty { padding: 48px 24px; text-align: center; color: var(--muted); white-space: pre-line; line-height: 2; }
+
+/* Links to account pages: the tile and the name */
+a.tile, a.post-name, a.tile-link { text-decoration: none; color: inherit; }
+.post-card > .tile-link { grid-column: 1; align-self: start; }
+.note-who .tile-link .tile { width: 32px; height: 32px; flex-basis: 32px; border-radius: 9px; font-size: calc(14px * var(--text-scale)); }
+a.tile { color: var(--tile-ink); }
+a.tile.tone-green, a.tile.tone-orange, a.tile.tone-blue, a.tile.tone-purple, a.tile.tone-rose, a.tile.tone-teal { color: #fff; }
+a.post-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+a.tile:hover, .tile-link:hover .tile { filter: brightness(1.12); }
+
+/* Account page header */
+.account-head { padding: 20px 24px 16px; border-bottom: 1px solid var(--line); }
+.account-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.tile-xl { width: 84px; height: 84px; flex-basis: 84px; border-radius: 22px; font-size: 36px; }
+.account-actions { display: flex; gap: 8px; padding-top: 8px; }
+.account-name { margin-top: 12px; font-size: calc(22px * var(--text-scale)); font-weight: 800; }
+.account-handle { font-size: calc(15px * var(--text-scale)); color: var(--muted); }
+.account-bio { margin-top: 10px; font-size: calc(15px * var(--text-scale)); white-space: pre-wrap; }
+.account-head .follow-summary { margin-top: 10px; }
+.account-head .muted.small { margin-top: 8px; }
+.outline-chip {
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  padding: 6px 16px;
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 800;
+}
+.outline-chip:hover:not(:disabled) { background: var(--surface); }
+
+/* Search */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 24px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid transparent;
+}
+.search-box:focus-within { border-color: var(--accent); background: var(--page); }
+.search-box svg { width: 20px; height: 20px; flex: 0 0 20px; color: var(--muted); }
+.search-box input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 11px 0; font-size: calc(16px * var(--text-scale)); outline: none; }
+.section-title { padding: 14px 24px 6px; font-size: calc(15px * var(--text-scale)); font-weight: 800; border-top: 1px solid var(--line); }
+.account-row { display: flex; align-items: center; gap: 12px; padding: 10px 24px; text-decoration: none; color: inherit; }
+.account-row:hover { background: var(--surface); }
+.account-row-text { display: flex; flex-direction: column; min-width: 0; }
+.search-accounts:empty { display: none; }
+
+/* CAW NAME screens: mint and log in */
+.names-view { padding: 20px 24px 28px; display: grid; gap: 12px; }
+.names-title { font-size: calc(20px * var(--text-scale)); font-weight: 800; }
+.names-lead { font-size: calc(14px * var(--text-scale)); line-height: 1.7; }
+.names-view .demo-notice { margin: 0; }
+.name-input { display: flex; align-items: center; gap: 6px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--page); }
+.name-input:focus-within { border-color: var(--accent); }
+.name-input input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 11px 0; font-family: var(--mono); font-size: calc(17px * var(--text-scale)); outline: none; }
+.name-at { font-family: var(--mono); font-weight: 700; color: var(--muted); }
+.name-check { font-size: calc(13px * var(--text-scale)); color: var(--muted); min-height: 1.4em; }
+.name-check.ok { color: var(--ok, #1f6f5c); font-weight: 700; }
+.name-check.error { color: var(--danger); font-weight: 700; }
+.mint-summary { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface); font-size: calc(14px * var(--text-scale)); }
+.mint-summary dt { color: var(--muted); }
+.mint-summary dd { margin: 0; font-family: var(--mono); font-weight: 700; text-align: right; }
+.mint-summary .mint-price { color: var(--ink); }
+.mint-button { justify-self: stretch; }
+.mint-connect { justify-self: stretch; }
+.mint-done { padding: 12px 14px; border-radius: 12px; background: var(--tint); color: var(--tint-ink); display: grid; gap: 8px; justify-items: start; }
+.mint-done[hidden] { display: none; }
+.mint-done-text { font-weight: 700; }
+.price-table summary { cursor: pointer; font-size: calc(13px * var(--text-scale)); font-weight: 700; color: var(--muted); }
+.price-table table { margin-top: 8px; border-collapse: collapse; font-size: calc(13px * var(--text-scale)); }
+.price-table th { text-align: left; font-weight: 600; padding: 3px 18px 3px 0; color: var(--muted); }
+.price-table td { font-family: var(--mono); text-align: right; padding: 3px 0; }
+.name-list { border-top: 1px solid var(--line); margin: 0 -24px; }
+.name-row { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.name-row.active { background: var(--surface); }
+.name-row-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.name-active { flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: var(--navy); color: var(--accent); font-size: calc(12px * var(--text-scale)); font-weight: 800; }
+.names-link { justify-self: start; text-decoration: none; }
+.names-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: calc(13px * var(--text-scale)); font-weight: 700; }
+.names-links a { color: var(--ink); }
+.phone-links { display: none; }
+
+/* Follow lists: 「N フォロー中 / N フォロワー」 links, tabs, rows */
+.follow-summary { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.follow-count { color: var(--muted); text-decoration: none; }
+.follow-count b { color: var(--ink); }
+.follow-count:hover { text-decoration: underline; text-underline-offset: 3px; }
+.follow-top { border-bottom: 1px solid var(--line); }
+.back-link { display: inline-block; margin: 12px 24px 2px; font-size: calc(13px * var(--text-scale)); font-weight: 700; color: var(--muted); text-decoration: none; }
+.back-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.follow-tabs { display: flex; }
+.follow-tab {
+  flex: 1; text-align: center; padding: 12px 8px 10px; font-size: calc(15px * var(--text-scale)); font-weight: 600;
+  color: var(--muted); text-decoration: none; border-bottom: 4px solid transparent;
+}
+@media (hover: hover) { .follow-tab:hover { color: var(--ink); background: var(--surface); } }
+.follow-tab.selected { color: var(--ink); font-weight: 800; border-bottom-color: var(--accent); }
+.follow-row { align-items: flex-start; justify-content: space-between; border-bottom: 1px solid var(--line); padding-top: 12px; padding-bottom: 12px; }
+.follow-row-link { display: flex; gap: 12px; min-width: 0; flex: 1; color: inherit; text-decoration: none; }
+.follow-row-link:hover .post-name { text-decoration: underline; text-underline-offset: 3px; }
+.follow-row-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.follows-you { padding: 1px 6px; border-radius: 4px; background: var(--surface); color: var(--muted); font-size: calc(11px * var(--text-scale)); font-weight: 700; }
+.account-row-bio {
+  margin-top: 4px; font-size: calc(14px * var(--text-scale)); color: var(--ink); white-space: pre-wrap;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.small-chip { flex: 0 0 auto; padding: 6px 14px; font-size: calc(13px * var(--text-scale)); }
+
+/* Notifications */
+.note-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+.note-icon { width: 44px; display: grid; justify-items: end; padding-top: 2px; }
+.note-icon svg { width: 26px; height: 26px; }
+.note-card.like .note-icon svg, .note-card.boardLike .note-icon svg { color: var(--mark); }
+/* メンション: an @CAW NAME in a post opens that account (2026-12-09). */
+.post-text a.mention-link { color: #1660c9; text-decoration: none; }
+[data-theme="night"] .post-text a.mention-link { color: #7cb4ff; }
+/* Web addresses in posts (post-links.mjs, 2026-12-09): shown in full; another site's carries ↗ and asks first. */
+.post-text a.post-url { color: #1660c9; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+[data-theme="night"] .post-text a.post-url { color: #7cb4ff; }
+.post-text a.post-url.external::after { content: " ↗"; }
+.post-text a.mention-link:hover, .post-text a.mention-link:focus-visible { text-decoration: underline; }
+/* 「❤ N 件のいいね」 under a post opened on its own page: who liked it (2026-12-09). */
+.post-likers { display: inline-block; margin-top: 10px; font-size: calc(14px * var(--text-scale)); font-weight: 700; color: var(--ink); text-decoration: none; }
+.post-likers:hover, .post-likers:focus-visible { text-decoration: underline; }
+.note-card.recaw .note-icon svg, .note-card.follow .note-icon svg, .note-card.reply .note-icon svg, .note-card.boardReply .note-icon svg { color: var(--ink); }
+.note-card.mention .note-icon svg { color: var(--accent); }
+.note-card.post .note-icon svg, .note-card.topic .note-icon svg { color: var(--accent); }
+.note-who { display: flex; align-items: center; gap: 10px; }
+.note-who .tile { width: 32px; height: 32px; flex-basis: 32px; border-radius: 9px; font-size: calc(14px * var(--text-scale)); }
+.note-text { margin-top: 6px; font-size: calc(15px * var(--text-scale)); }
+.note-text b { font-weight: 800; }
+.note-quote { margin-top: 4px; font-size: calc(14px * var(--text-scale)); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-card.unread { background: var(--tint); }
+.note-card.openable { cursor: pointer; }
+@media (hover: hover) { .note-card.openable:hover { background-color: color-mix(in srgb, var(--surface) 70%, transparent); } }
+.note-card.openable:focus-visible { outline: 3px solid var(--focus, var(--navy)); outline-offset: -3px; }
+
+/* Inline reply box */
+.reply-box {
+  grid-column: 2;
+  margin: 8px 0 6px;
+  padding: 12px 14px 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+}
+.reply-box:focus-within { border-color: var(--accent); }
+.reply-box-to { font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.reply-box textarea.reply-input {
+  display: block;
+  width: 100%;
+  min-height: 70px;
+  max-height: 260px;
+  margin-top: 6px;
+  border: 0;
+  background: transparent;
+  resize: vertical;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.7;
+  padding: 2px 0;
+}
+.reply-box textarea.reply-input:focus-visible { outline: none; }
+.reply-box-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.reply-count { font-family: var(--mono); font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+.reply-count.error { color: var(--danger); font-weight: 700; }
+.reply-box-buttons { display: flex; align-items: center; gap: 4px; }
+.reply-box-tools { display: flex; align-items: center; gap: 10px; }
+.reply-box .reply-photo { padding: 4px 8px; font-size: calc(13px * var(--text-scale)); }
+.reply-box .reply-media { margin: 6px 0 2px; }
+.reply-box .reply-media .media-thumb { width: 72px; height: 72px; }
+.reply-box.dropping { outline: 3px dashed var(--accent); outline-offset: -4px; }
+.reply-box .text-button { border: 0; background: transparent; font-weight: 700; font-size: calc(14px * var(--text-scale)); padding: 6px 10px; border-radius: 8px; }
+.reply-box .text-button:hover { background: var(--page); }
+.reply-box .primary { border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: calc(14px * var(--text-scale)); padding: 7px 18px; }
+.reply-box .primary:hover:not(:disabled) { background: var(--accent-press); }
+.reply-box-note { font-size: calc(12px * var(--text-scale)); color: var(--muted); margin-top: 6px; }
+.reply-sent { grid-column: 2; margin: 6px 0; font-size: calc(13px * var(--text-scale)); font-weight: 700; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.reply-sent .text-button { border: 0; background: transparent; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; padding: 2px 6px; }
+
+/* Side panel */
+.side { padding: 24px 22px; display: grid; gap: 18px; align-content: start; background: var(--page); }
+.profile-panel, .about { background: var(--surface); border-radius: 18px; padding: 18px; }
+.profile-top { display: flex; gap: 14px; align-items: center; }
+.profile-name { font-size: calc(18px * var(--text-scale)); font-weight: 800; }
+.profile-top .muted { font-size: calc(13px * var(--text-scale)); }
+.profile-bio { margin-top: 12px; font-size: calc(14px * var(--text-scale)); white-space: pre-wrap; }
+.follow-summary { margin-top: 12px; font-size: calc(14px * var(--text-scale)); }
+.follow-summary b { font-family: var(--mono); font-size: calc(16px * var(--text-scale)); }
+.text-link { display: inline-block; margin-top: 8px; font-size: calc(13px * var(--text-scale)); font-weight: 700; }
+.outline-button {
+  margin-top: 14px;
+  width: 100%;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  padding: 7px 14px;
+  font-weight: 800;
+  font-size: calc(14px * var(--text-scale));
+}
+.outline-button:hover { background: var(--page); }
+.outline-button[hidden] { display: none; }
+/* 「もっと見る」 under a list read from the Indexer (30 at a time, page-view.mjs). */
+.more-button { display: block; width: auto; min-width: 200px; margin: 20px auto 32px; padding: 10px 24px; }
+.profile-form { margin-top: 14px; display: grid; gap: 10px; }
+.profile-form[hidden] { display: none; }
+.field { display: grid; gap: 4px; font-size: calc(13px * var(--text-scale)); font-weight: 700; }
+.field textarea { resize: vertical; }
+.form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.about h2 { font-size: calc(16px * var(--text-scale)); font-weight: 800; }
+.about > p { margin-top: 8px; font-size: calc(14px * var(--text-scale)); }
+.about-list { margin-top: 10px; padding-left: 1.2em; font-size: calc(14px * var(--text-scale)); display: grid; gap: 4px; }
+.about-list li::marker { color: var(--accent-press); }
+.chain-state { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: calc(13px * var(--text-scale)); font-weight: 700; }
+.state-dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); }
+.about details { margin-top: 10px; font-size: calc(13px * var(--text-scale)); }
+.about summary { cursor: pointer; font-weight: 700; }
+.about details p { margin-top: 6px; color: var(--muted); }
+.danger-button {
+  margin-top: 16px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--danger);
+  padding: 7px 12px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 700;
+}
+.danger-button:hover:not(:disabled) { border-color: var(--danger); }
+
+/* Dialog */
+dialog {
+  border: 0;
+  border-radius: 20px;
+  padding: 24px;
+  max-width: 420px;
+  width: calc(100% - 32px);
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 24px 80px rgba(21, 20, 38, .35);
+}
+dialog::backdrop { background: rgba(21, 20, 38, .55); }
+dialog h2 { font-size: calc(18px * var(--text-scale)); font-weight: 800; }
+dialog p { margin-top: 10px; font-size: calc(14px * var(--text-scale)); color: var(--muted); }
+dialog .form-actions { margin-top: 20px; }
+.danger-solid { border: 0; border-radius: 999px; background: var(--danger); color: #fff; font-weight: 800; padding: 8px 18px; }
+
+/* CAW Deposit in a window (a 「CAW Deposit」 link in a message): the side panel's own box, moved in. */
+dialog.deposit-dialog { max-width: 440px; }
+dialog.deposit-dialog .deposit-box { margin: 0; border-top: 0; padding-top: 0; }
+dialog.deposit-dialog p.deposit-dialog-who { margin: 0 0 4px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+dialog.deposit-dialog .form-actions:last-child { justify-content: flex-end; margin-top: 16px; }
+
+/* 「アイコンの範囲を選ぶ」 */
+dialog.crop-dialog { max-width: 420px; }
+dialog.crop-dialog p.crop-hint { margin-top: 6px; }
+.crop-canvas {
+  display: block; width: min(372px, 80vw); aspect-ratio: 1 / 1; margin: 16px auto 12px;
+  border-radius: 16px; background: var(--navy); cursor: grab; touch-action: none;
+}
+.crop-canvas.dragging { cursor: grabbing; }
+/* The header photo (3:1): a wider window, the canvas as tall as the frame needs (crop-dialog.mjs). */
+dialog.crop-dialog.crop-wide { max-width: 680px; }
+dialog.crop-wide .crop-canvas { width: min(620px, 86vw); aspect-ratio: auto; }
+.crop-canvas:focus-visible { outline: 3px solid var(--focus, var(--navy)); outline-offset: 4px; }
+.crop-zoom { display: flex; align-items: center; gap: 10px; font-size: calc(12px * var(--text-scale)); font-weight: 700; color: var(--muted); }
+.crop-zoom input { flex: 1; accent-color: var(--accent-press); }
+
+/* Post window from 「投稿」 in the menu */
+dialog.compose-dialog { max-width: 600px; padding: 10px 16px 14px; align-self: start; margin-top: 6vh; }
+.compose-dialog-head { display: flex; align-items: center; }
+.compose-dialog-close {
+  width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent;
+  font-size: 24px; line-height: 1; color: var(--ink);
+}
+.compose-dialog-close:hover:not(:disabled) { background: var(--surface); }
+.compose-dialog-body { display: flex; gap: 12px; padding: 6px 4px 0; }
+.compose-dialog-avatar { flex: 0 0 auto; }
+.compose-dialog-main { flex: 1; min-width: 0; }
+.compose-dialog-text {
+  display: block; width: 100%; border: 0; background: transparent; resize: none; color: var(--ink);
+  min-height: 120px; max-height: 50vh; padding: 8px 0; font-size: calc(20px * var(--text-scale)); line-height: 1.6; field-sizing: content;
+}
+.compose-dialog-text::placeholder { color: var(--muted); }
+.compose-dialog-text:focus-visible { outline: none; }
+.compose-dialog-status { margin: 4px 0 0; font-size: calc(13px * var(--text-scale)); color: var(--muted); min-height: 0; }
+.compose-dialog-status:empty { display: none; }
+.compose-dialog-status.error { color: var(--danger); font-weight: 700; }
+.compose-dialog-foot { display: flex; align-items: center; gap: 12px; margin: 10px 4px 0; padding-top: 10px; border-top: 2px solid var(--line); }
+.compose-dialog:focus-within .compose-dialog-foot { border-top-color: var(--accent); }
+dialog.compose-dialog p.compose-dialog-note { margin: 8px 4px 0; font-size: calc(12px * var(--text-scale)); }
+dialog.compose-dialog.dropping { outline: 3px dashed var(--accent); outline-offset: -6px; }
+/* The same window for 「編集」 and 「削除宣言」: a title, the post, やめる and the button. */
+.compose-dialog-heading { margin-left: 6px; font-size: calc(18px * var(--text-scale)); font-weight: 800; }
+dialog.compose-dialog p.compose-dialog-preview {
+  margin: 8px 0 0; color: var(--ink); font-size: calc(17px * var(--text-scale)); line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto;
+}
+.compose-dialog-foot .outline-button { width: auto; margin: 0; padding: 8px 16px; }
+dialog.confirm-dialog .compose-dialog-foot { justify-content: flex-end; }
+.compose-dialog-foot .danger-solid { font-size: calc(15px * var(--text-scale)); padding: 9px 22px; }
+.compose-dialog-foot .danger-solid:disabled { opacity: .5; }
+[data-theme="night"] .danger-solid { color: var(--navy); }
+
+/* Narrower screens */
+/* PCs (2026-12-05: ten menu items): on a short screen the menu is tighter, and if it still does not
+   fit, the rail scrolls and 「投稿」 stays at its bottom edge instead of going below the screen. */
+@media (min-width: 761px) {
+  .rail { overflow-y: auto; scrollbar-width: thin; }
+  .rail-post { position: sticky; bottom: 0; z-index: 1; }
+}
+@media (min-width: 761px) and (max-height: 1000px) {
+  .rail { padding-top: 24px; }
+  .rail-nav { margin-top: 20px; gap: 2px; }
+  .rail-link { padding: 7px 14px; }
+  .rail-post { margin-top: 12px; }
+}
+@media (max-width: 1180px) {
+  .shell { grid-template-columns: 240px minmax(0, 640px); }
+  .side { grid-column: 2; border-right: 1px solid var(--line); padding: 24px; }
+}
+@media (max-width: 760px) {
+  body { background: var(--page); }
+  .shell { display: block; }
+  .rail {
+    position: sticky;
+    z-index: 6;
+    height: auto;
+    padding: 12px 16px;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  .wordmark { font-size: 26px; }
+  .rail-tagline, .brand-link .rail-tagline { display: none; }
+  .brand-link { padding: 6px 10px; margin: 0; border-radius: 12px; align-self: center; }
+  /* Phones: the menu becomes a bottom tab bar. */
+  .rail-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    margin: 0;
+    display: grid;
+    /* Every link shown on phones sits in one row. */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+    background: var(--page);
+    border-top: 1px solid var(--line);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  }
+  .rail-link { justify-content: center; padding: 10px 2px; color: var(--muted); border-radius: 10px; position: relative; min-width: 0; }
+  /* Icons only, like X (six do not fit with words); the label stays for screen readers. */
+  .rail-link .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rail-link svg { width: 26px; height: 26px; flex-basis: 26px; }
+  .rail-link.current { background: transparent; color: var(--ink); }
+  .rail-link.current svg { color: var(--mark); }
+  /* The tab bar is on the page's colour: the badge in the page's ink. */
+  .nav-badge, .rail-link.current .nav-badge { background: var(--ink); color: var(--page); }
+  .rail-link:hover { background: var(--surface); }
+  .rail-link-about { display: none; }
+  /* 「CAW NAME をミント」 and 「アバターを作る」 are not in the phones' tab bar (eight icons already): phones mint
+     from the login screen and reach 42gAvatarMaker from the profile's icon choices. */
+  .rail-link-pc { display: none; }
+  .phone-links { display: flex; }
+  /* Phones: the post window fills the screen, like X. */
+  dialog.compose-dialog { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; padding: 8px 12px; }
+  .compose-dialog-text { font-size: calc(18px * var(--text-scale)); }
+  /* Phones: 「投稿」 floats above the bottom tab bar. */
+  .rail-post {
+    position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 21;
+    width: 56px; height: 56px; margin: 0; padding: 0; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 16px rgba(21, 20, 38, .28);
+  }
+  .rail-post:hover { background: var(--accent-press); }
+  .rail-post svg { width: 26px; height: 26px; flex-basis: 26px; }
+  .rail-post .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nav-badge { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; font-size: calc(10px * var(--text-scale)); min-width: 18px; padding: 0 5px; }
+  body { padding-bottom: 72px; }
+  .rail-foot { margin: 0 0 0 auto; display: block; }
+  .theme-choice button { padding: 3px 8px; font-size: calc(12px * var(--text-scale)); }
+  .manifesto-credit { display: none; }
+  main { border: 0; }
+  .main-head { position: static; padding: 12px 16px 0; }
+  .main-head h1 { display: none; }
+  /* An account page keeps its name and 「投稿 N 件」 in the top bar on phones too. */
+  main[data-view="account"] .main-head h1 { display: block; font-size: calc(18px * var(--text-scale)); }
+  .filters { margin-top: 0; }
+  .demo-notice, .site-notes { margin: 12px 16px 0; }
+  .testnet-start { margin: 10px 16px 0; }
+  .site-notes-tail { display: none; }
+  .composer { padding: 14px 16px 6px; }
+  .status { margin: 0 16px; }
+  .account-head { padding: 16px; }
+  .tile-xl { width: 68px; height: 68px; flex-basis: 68px; font-size: 28px; }
+  .search-box { margin: 12px 16px; }
+  .section-title, .account-row { padding-left: 16px; padding-right: 16px; }
+  .back-link { margin: 10px 16px 2px; }
+  .filter-note { padding: 8px 16px; }
+  .names-view { padding: 16px; }
+  .name-list { margin: 0 -16px; }
+  .note-card { padding: 12px 16px; grid-template-columns: 36px minmax(0, 1fr); }
+  .note-icon { width: 36px; }
+  .post-card { padding: 14px 16px 8px; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; }
+  .post-card.thread-depth-1 { padding-left: 44px; }
+  .post-card.thread-depth-2 { padding-left: 72px; }
+  .post-card.thread-depth-3 { padding-left: 100px; }
+  .thread-line.down { top: 58px; }
+  .thread-reply > .thread-line.down { top: 54px; }
+  .thread-line.elbow { height: 31px; width: 9px; border-bottom-left-radius: 8px; }
+  .thread-line.up { height: 12px; }
+  .post-page-head { padding: 8px 16px 4px; }
+  .thread-line.lv-0 { left: 35px; }
+  .thread-line.lv-1 { left: 63px; }
+  .thread-line.lv-2 { left: 91px; }
+  .thread-line.lv-3 { left: 119px; }
+  .post-card > .tile { width: 40px; height: 40px; flex-basis: 40px; font-size: calc(17px * var(--text-scale)); }
+  /* Icons and counts only on phones; the label stays for screen readers. */
+  .act .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .post-actions { justify-content: space-between; margin-right: 8px; }
+  .act-quiet { margin-left: 0; }
+  .act-bookmark { margin-left: 0; }
+  .bookmarks-head { padding: 10px 16px; }
+  .side { padding: 20px 16px 32px; border: 0; }
+  .side-credit { display: block; }
+}
+/* Phones: your icon at the top-left opens the side panel from the left, like X (side-drawer.mjs). */
+.side-open, .side-close, .side-backdrop { display: none; }
+@media (max-width: 760px) {
+  .side-drawer .side-open {
+    display: inline-flex; flex: 0 0 auto; padding: 0; margin: 0; border: 0; background: transparent;
+    border-radius: 10px; cursor: pointer;
+  }
+  .side-open .tile { width: 34px; height: 34px; flex-basis: 34px; border-radius: 10px; font-size: calc(15px * var(--text-scale)); }
+  .side-open .tile.tile-photo, .side-open .tile.tile-photo img { border-radius: 50%; }
+  .side-drawer .side {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 40;
+    width: min(86vw, 380px); overflow-y: auto; overscroll-behavior: contain;
+    padding: 10px 16px calc(28px + env(safe-area-inset-bottom));
+    box-shadow: 0 0 28px rgba(15, 20, 25, .28);
+    transform: translateX(-105%); visibility: hidden;
+  }
+  .side-drawer-open .side { transform: none; visibility: visible; }
+  /* Slides only once the page is drawn (side-drawer-ready), so loading or reloading does not show it sliding away. */
+  .side-drawer-ready .side { transition: transform .22s ease, visibility 0s linear .22s; }
+  .side-drawer-ready.side-drawer-open .side { transition: transform .22s ease; }
+  /* The 「プロフィールを編集」 window inside it opens even while it is closed. */
+  .side-drawer .side dialog { visibility: visible; }
+  .side-drawer .side-close {
+    display: inline-flex; align-items: center; justify-content: center; justify-self: end;
+    width: 36px; height: 36px; margin: 0 -6px -10px 0; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer;
+  }
+  .side-drawer .side-close:hover { background: var(--surface); }
+  .side-drawer .side-backdrop { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(15, 20, 25, .45); }
+  .side-drawer .side-backdrop[hidden] { display: none; }
+  .side-drawer-open body { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* caw.is names can be 255 characters with no space. Nothing may push the page
+   wider: long names break anywhere, and the one-line places cut them with "…"
+   (the account page shows the whole name). */
+body { overflow-wrap: anywhere; }
+.post-name, .profile-name, .main-head h1, .post-context span, .follow-row .post-name, .note-who .post-name {
+  display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  vertical-align: bottom; min-width: 0;
+}
+.post-head > .post-name { flex: 0 1 auto; }
+.main-head-row h1 { flex: 1 1 auto; }
+.post-context { min-width: 0; }
+.account-name, .account-handle { overflow-wrap: anywhere; }
+.profile-top > div { min-width: 0; flex: 1 1 auto; }
+.profile-name { display: block; }
+.side, .side > *, main { min-width: 0; }
+.main-head-row > :not(h1) { flex: none; }
+/* The title and, on an account page, 「投稿 N 件」 under it (like X). */
+.main-head-row > .view-titles { flex: 1 1 auto; min-width: 0; }
+.view-titles h1 { display: block; }
+.view-sub { margin: 2px 0 0; font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.account-search { margin-top: 12px; }
+.account-name.account-name-long { font-size: calc(16px * var(--text-scale)); line-height: 1.35; }
+/* 「MetaMask アプリで開く」: a link that looks like the wide button above it (phones without a wallet). */
+a.metamask-app-link { display: block; box-sizing: border-box; text-align: center; text-decoration: none; }
+/* A failed 「ウォレットをつなぐ」: the message right under the pressed button. */
+.status.connect-status, [data-view="home"] .status.connect-status { margin: 8px 0 0; padding: 0; font-weight: 700; }
+.compose-metamask { margin-top: 10px; }
+.compose-metamask-hint { margin: 6px 0 0; }
+
+/* 設定 → 送り役の一覧 */
+.settings-subtitle { margin: 18px 0 8px; font-size: calc(15px * var(--text-scale)); font-weight: 700; }
+.validator-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.validator-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.validator-item p { margin: 0 0 4px; }
+.validator-name { font-weight: 700; }
+.validator-url { font-size: calc(12px * var(--text-scale)); color: var(--muted); overflow-wrap: anywhere; }
+.validator-status { font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.validator-status.ok { color: var(--ink); }
+.validator-status.bad { color: var(--danger); }
+.validator-item .outline-chip { margin-top: 4px; }
+
+/* 「未ログイン」: a link to 「CAW NAME を切り替える」 */
+a.nobody-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Pull to refresh (pull-refresh.mjs, 2026-12-02): a round mark that follows the finger at the top. */
+html.pull-refresh-on, html.pull-refresh-on body { overscroll-behavior-y: contain; }
+.pull-refresh {
+  position: fixed; top: 8px; left: 50%; z-index: 60; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--page); color: var(--ink);
+  box-shadow: 0 4px 16px rgba(15, 20, 25, .25); opacity: 0; pointer-events: none;
+  transform: translate(-50%, -60px); transition: opacity .15s;
+}
+.pull-refresh-icon { font-size: 22px; line-height: 1; font-weight: 700; }
+.pull-refresh.ready { box-shadow: 0 4px 16px rgba(15, 20, 25, .25), 0 0 0 3px var(--accent, #f4c430); }
+.pull-refresh.spinning .pull-refresh-icon { animation: pull-refresh-spin .8s linear infinite; }
+@keyframes pull-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pull-refresh.spinning .pull-refresh-icon { animation-duration: 2.4s; } }

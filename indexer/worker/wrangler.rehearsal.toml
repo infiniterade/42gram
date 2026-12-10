@@ -1,0 +1,58 @@
+# 42GRAM Indexer Worker — rehearsal (通し稽古) template.
+# The same as wrangler.production.toml with the rehearsal's own Worker, D1,
+# page and contracts (CawNamesV2 and AnchorV4Bound placed with testCAW through
+# /place-rehearsal-names/ and /place-rehearsal-anchor/, docs/REHEARSAL.md).
+# Replace every __REHEARSAL_...__ placeholder with the anchor page's 「記録」
+# (indexerProfile), then deploy with:
+#   npx wrangler d1 create idgram-indexer-rehearsal
+#   npx wrangler deploy -c wrangler.rehearsal.toml
+# No secrets are stored here. Needs Workers Paid (CPU time and D1
+# statements per invocation), like the trial deployment.
+# Its own Worker and D1: deploying this must never replace the trial's
+# (idgram-indexer) or production's Worker, or read their databases (audit 09).
+name = "idgram-indexer-rehearsal"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`) and uploaded as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+# RC2 (2026-12-02): a new database; v2's (idgram-indexer-rehearsal-v2) and v1's are kept.
+database_name = "idgram-indexer-rehearsal-v3"
+database_id = "6ebfeca0-6ff1-42cd-b8c5-481cd0ad5329"
+
+# Once a minute: read the new blocks (the first runs catch up from the deployment blocks).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+RPC_URL = "https://evm-rpc.infinitedrive.xyz"
+# Pages that may ask for a sync or a chain read: the rehearsal site only.
+# (No READ_ORIGINS: CAWGRAM never shows rehearsal posts.)
+# Also the rehearsal page served on the owner's PC (web/scripts/serve-site.mjs,
+# port 8798) while MetaMask warns about the pages.dev address (docs/REHEARSAL.md).
+ALLOWED_ORIGINS = "https://idgram-rehearsal.pages.dev,http://127.0.0.1:8798"
+CRON_SECONDS = "45"
+
+# The anchor page's indexerProfile (RC2, bound-v3 on 421018, testCAW; 2026-12-02); only how many
+# blocks one step reads is smaller here, as in production.
+[vars.PROFILE]
+chainId = 421018
+anchorVersion = 4
+anchorFormat = "bound-v3"
+genesisBlockHash = "0xcdf6d330ca32a6e9d7597c5cf220d77993793a6ea4bc0d8f723ec71f958741ea"
+anchorAddress = "0xA605586dd4e4b7F0D0E19B8f5A6627D9bb63C587"
+anchorDeploymentBlock = 4712094
+anchorRuntimeCodeHash = "0x1e239857234b66756f254d021d1eac13d5e5e437d5325c78ca08c3e490356680"
+chunkSize = 400
+maxBlockCount = 2000
+confirmations = 0
+tokenAddress = "0xe2A80F2354dC9761552209D7Df40A23c804Daa7B"
+collections = [
+  { address = "0xC55e547EC4cd114B43e8DdF4576a66EE39476F1A", deploymentBlock = 4711014, runtimeCodeHash = "0x89be10b3f8bb9c2be0812cfc9d9f4d1c76adeb2871b9cc044a2fce63afe16290" }
+]

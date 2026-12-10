@@ -1,0 +1,21 @@
+cache/
+out/
+broadcast/
+coverage/
+lcov.info
+.env
+.env.*
+!.env.example
+# Bergamot (web/scripts/fetch-bergamot.mjs): the engine and models, fetched before a build
+web/bergamot/
+web/bergamot.new/
+web/.bergamot-cache/
+# Foundry and solc downloaded for an offline build (docs/DELEGATION.md)
+tools/
+
+# Installed packages and local builds (2026-12-10)
+node_modules/
+web/dist-testnet/
+web/dist-bbs-demo/
+indexer/package-lock.json
+translator/package-lock.json

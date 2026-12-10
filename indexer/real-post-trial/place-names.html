@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本番の名前コントラクト（CawNamesV2）を置く</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#faf8f1;color:#191a2e;margin:0}
+main{max-width:860px;margin:auto;padding:24px}header,section{background:white;border:1px solid #e1ddcf;border-radius:16px;padding:20px;margin-bottom:16px}
+.badge{background:#fac237;padding:6px 10px;border-radius:20px;font-weight:bold}.note{line-height:1.7}.dim{color:#545465}
+button,input{font:inherit;padding:10px;max-width:100%}button:disabled{opacity:.5}
+.warning{background:#fff4d8;padding:14px;border-radius:10px;line-height:1.7}
+ol{list-style:none;padding:0;margin:0}li{padding:12px 0;border-bottom:1px solid #eee9da;display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+li .detail{grid-column:1/-1;font:13px ui-monospace,monospace;color:#545465;overflow-wrap:anywhere}
+li[data-state="done"] .mark{color:#1c6b3a;font-weight:bold}li[data-state="next"]{font-weight:bold}li[data-state="wait"] .mark{color:#8a5a00}
+#confirm-text,#settings,#readback{white-space:pre-wrap;line-height:1.7;background:#f6f4ec;padding:14px;border-radius:10px;overflow-wrap:anywhere}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold}#status[data-kind="error"]{color:#a32020}#status[data-kind="ok"]{color:#1c6b3a}
+#transaction,#account{overflow-wrap:anywhere}#card{width:240px;height:240px;border-radius:12px;display:block}#card[hidden]{display:none}
+#top-status{font-weight:bold;min-height:1.5em}#top-status[data-kind="error"]{color:#a32020}#top-status[data-kind="ok"]{color:#1c6b3a}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee9da;padding:8px 6px;text-align:left;vertical-align:top}td:nth-child(n+2),th:nth-child(n+2){text-align:right;white-space:nowrap}
+textarea{width:100%;box-sizing:border-box;height:220px;font:13px ui-monospace,monospace}
+</style></head><body><main>
+<header><span class="badge">本番の配置（このパソコンだけの画面）</span><h1>本番の名前コントラクト（CawNamesV2）を置く</h1>
+<p class="warning">この画面の操作は、42 Chain の<strong>本番チェーン</strong>に記録されます。使うのは<strong>本物の CAW</strong> で、3,000,000 CAW が燃やされて戻りません。手数料（42）もかかります。記録は消せません。コントラクトは<strong>監査を受けていません</strong>。送信は、あなたが MetaMask で確認したときだけ行われます。MetaMask で高リスクの警告が出たら、拒否してください。</p>
+<p class="note">42GRAM CAW Social の本番ローンチの手順です。①補助コントラクトを置く → ②CAW の使用を許可（3,000,000 CAW ちょうど）→ ③名前コントラクトを置き、elonmusk（#1）・donaldtrump（#2）・42gramsender（#3、公式の送り役の名前。あとで送り役のウォレットへ移す）をあなたにミント。配布リストはないので、一般ミントは配置直後から ID 4 で開きます。#1 と #2 はこのウォレットに置いたままにしてください（投稿コントラクトの配置画面が確かめます）。済んだ手順は毎回チェーンから読み直して判定するので、途中で画面を閉じても、開き直せば続きから進めます。</p>
+<p class="note"><a href="/place-anchor/">Anchor の配置へ</a>　<a href="/airdrop/">配る試験の画面へ</a></p>
+<p><button id="switch-network">42 Chainに切り替える</button> <button id="connect">ウォレットを接続</button></p>
+<p id="top-status" role="status"></p>
+<p class="dim">つないだウォレット：<span id="account">未接続</span>　CAW：<span id="mine">—</span>　1ブロックの上限：<span id="gas-limit">—</span> gas</p>
+<p id="owner-warning" class="warning" hidden>つないだウォレットが持ち主のウォレットではありません。名前は送信した人のものになるため、この画面では送信できません。持ち主のウォレットでつないでください。</p></header>
+<section id="start-box" hidden><h2>はじめ方</h2>
+<p class="note">このブラウザーに配置の記録がありません。すでに配置を始めたことがある場合は、必ず「既存の配置を復元する」を選んでください。「新規に始める」で進めると、別の名前コントラクトができて、3,000,000 CAW を二重に払うことになります。</p>
+<p><button id="start-new">新規に始める</button> <button id="start-restore">既存の配置を復元する</button></p>
+<div id="restore-panel" hidden>
+<p class="note">復元のしかたは2つあります。どちらも送信はしません。見つかった配置は、チェーンで読み直して確かめてから引き継ぎます。</p>
+<p class="note"><strong>記録から復元</strong>：前にこの画面が出した「記録」（JSON）を貼って、「記録を取り込む」を押してください。</p>
+<textarea id="import-text" placeholder="名前配置ページの「記録」をここに貼る"></textarea>
+<p><button id="import-button">記録を取り込む</button></p>
+<p class="note"><strong>チェーンから復元</strong>：記録が手元にないときは、つないだウォレットが置いた補助コントラクトをチェーンから探します。</p>
+<p><button id="scan-button">チェーンから探す</button></p>
+</div></section>
+<section><h2>固定の設定（変えられません）</h2><p id="settings">読み込み中…</p></section>
+<section><h2>手順</h2><ol id="steps"></ol></section>
+<section><h2>次にやること</h2>
+<p id="confirm-text">ウォレットを接続すると、内容が表示されます。</p>
+<p><label><input type="checkbox" id="ack" disabled> 本番チェーンに記録が残り、本物の CAW が燃えて戻らず、手数料がかかり、消せないことを確認しました</label></p>
+<p><button id="go" disabled>MetaMaskで確認する</button></p>
+<p><button id="check">状態を確認</button> <span class="dim">チェーンを読み直します。何も送信しません。送信のあとに画面が止まったときも、これを押してください。</span></p>
+<p id="status" role="status">「ウォレットを接続」を押してください。</p><p id="transaction"></p></section>
+<section><h2>手数料</h2>
+<table><thead><tr><th>手順</th><th>使った gas</th><th>手数料</th></tr></thead><tbody id="fees"></tbody>
+<tfoot><tr><th>合計</th><th></th><th id="fee-total">—</th></tr></tfoot></table></section>
+<section id="readback-box" hidden><h2>読み戻し（チェーンが言っていること）</h2><p id="readback"></p></section>
+<section><h2>カード</h2><p class="dim">置いた名前コントラクトが作った elonmusk（#1）のカードです（読むだけ）。</p><img id="card" alt="elonmusk のカード" hidden></section>
+<section id="record-box" hidden><h2>記録</h2>
+<p class="dim">置いたコントラクトの場所と、手数料の記録です。秘密の情報は含まれません。コピーして保存してください。</p>
+<textarea id="record" readonly></textarea><p><button id="copy-record">記録をコピー</button></p></section>
+</main><script type="module" src="/place-names.js"></script></body></html>

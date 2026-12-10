@@ -1,0 +1,31 @@
+42GRAM CAW Social
+Copyright (c) 2026 infiniterade.
+
+The smart contracts are released under the GNU General Public License v3.0 or later
+(see LICENSE). The rest of the code is released under the GNU Affero General Public
+License v3.0 or later (see LICENSE-AGPL-3.0). LICENSING.md says which folder is which.
+
+Not covered by these licenses
+-----------------------------
+The CAW logo images belong to the CAW community and are NOT covered by the
+licenses of this repository:
+
+  - assets/caw-mark.png
+  - assets/caw-round-mark.png
+  - the same images embedded as data: URIs in the deployment data, e.g.
+    web/src/names-production-artifacts-launcher.json,
+    web/src/names-airdrop-trial.json and
+    indexer/real-post-trial/place-names.js
+
+They are included only so that anyone can check the mark that the CAW NAME
+contract shows on its NFT cards (it is stored on chain when the contract is
+placed). Ask the CAW community before using them for anything else.
+
+Third-party code
+----------------
+lib/forge-std and lib/openzeppelin-contracts are Git submodules with their own
+licenses. npm packages keep their own licenses.
+
+日本語：CAW のロゴ画像（上の一覧）は CAW コミュニティのもので、このリポジトリの
+ライセンスの対象外です。CAW NAME の NFT カードのマーク（コントラクトを置くときに
+チェーンに記録されます）を誰でも確かめられるように入れています。

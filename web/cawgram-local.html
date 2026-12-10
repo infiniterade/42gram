@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CAWGRAM | ローカル読取試験</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/src/cawgram-local.css" />
+</head>
+<body>
+  <header class="top"><a class="brand" href="./cawgram-local.html">CAWGRAM</a><a href="./local.html">42GRAMの試験画面へ</a></header>
+  <main>
+    <span class="tag">このパソコンだけの試験</span>
+    <h1>共通のタイムライン</h1>
+    <p class="intro">42GRAMと同じ読み取り先から、投稿とReCAWを表示します。</p>
+    <div class="notice">試験用チェーン（31337）に接続しています。QL1はまだ接続していません。この画面は読み取り専用です。</div>
+    <div class="feed-header"><h2>投稿</h2><button id="refresh" type="button">更新</button></div>
+    <p id="status" class="status" role="status" aria-live="polite">読み込んでいます…</p>
+    <section id="feed" aria-label="共通の投稿一覧"></section>
+  </main>
+  <script type="module" src="/src/cawgram-local.mjs"></script>
+</body>
+</html>

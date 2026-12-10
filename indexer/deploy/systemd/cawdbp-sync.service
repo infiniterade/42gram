@@ -1,0 +1,17 @@
+[Unit]
+Description=CAWDBP experimental bounded sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=cawdbp
+Group=cawdbp
+WorkingDirectory=/opt/cawdbp/indexer
+EnvironmentFile=/etc/cawdbp/indexer.env
+ExecStart=/usr/bin/env node /opt/cawdbp/indexer/src/db-cli.mjs sync
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cawdbp

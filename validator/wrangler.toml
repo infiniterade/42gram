@@ -1,0 +1,52 @@
+# IDGRAM validator Worker: Anchor V4 (caw.is payments in testCAW) on Infinite Drive.
+# No secrets here. The wallet key is set once by the owner, after the first deploy:
+#   (Get-Content $HOME\idgram-validator\validator-key.txt) | npx wrangler secret put VALIDATOR_PRIVATE_KEY
+# Needs Workers Paid: one hand-over takes about 10 ms of CPU (the first about 60 ms).
+name = "idgram-validator"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`, e2e/anvil-v4.mjs)
+# and uploaded exactly as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-validator"
+database_id = "884d2684-6bcc-49d6-9107-a812729421dc"
+
+# Once a minute; each run keeps sending for about 50 seconds (CRON_SECONDS).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+CHAIN_ID = "421018"
+ANCHOR_VERSION = "4"
+ANCHOR_ADDRESS = "0xFE28e298aCa69dd245D264C8ed285cdf2aAD2609"
+# Name NFT contracts whose owners may post (comma separated): CAW NAME TEST.
+COLLECTIONS = "0x2c18e5b70723C345E02aB5937F8CF75d54DAe556"
+# The validator's own name (tips go there): @idgramsender, #5, held by the validator wallet.
+VALIDATOR_TOKEN_ID = "5"
+# Each event must tip at least MIN_TIP_42 worth of CAW at CAW_PER_42 CAW per 42.
+MIN_TIP_42 = "0.0012"
+# Larger events cost more to send: TIP_PER_KB_42 more for every started 1,024 bytes
+# of body beyond TIP_FREE_BODY_BYTES (shared/tip-size.mjs).
+TIP_PER_KB_42 = "0.0001"
+TIP_FREE_BODY_BYTES = "2048"
+CAW_PER_42 = "21000000"
+# Pages that may hand events over from the browser: the published trial page
+# (web/vite.trial.config.mjs). The IDGRAM screen on this PC
+# passes them through its own server, which sends no Origin, so it needs no entry.
+ALLOWED_ORIGINS = "https://idgram-trial.pages.dev"
+RPC_URL = "https://evm-rpc.infinitedrive.xyz"
+# The most 42 the validator may spend on gas in one UTC day.
+DAILY_LIMIT_42 = "0.1"
+# Items per transaction: 1 to 50 (the Bound anchor's limit; the validator refuses other values).
+MAX_BATCH = "50"
+# Per name: events per UTC day, and events waiting at the same time.
+ACCOUNT_DAILY_LIMIT = "300"
+MAX_WAITING_PER_NAME = "5"
+CRON_SECONDS = "50"

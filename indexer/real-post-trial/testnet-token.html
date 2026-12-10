@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>テストネット：testCAW（だれでももらえる）を置く</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#faf8f1;color:#191a2e;margin:0}
+main{max-width:760px;margin:auto;padding:24px}header,section{background:white;border:1px solid #e1ddcf;border-radius:16px;padding:20px;margin-bottom:16px}
+.badge{background:#ffb3b3;padding:6px 10px;border-radius:20px;font-weight:bold}.note{line-height:1.7}.dim{color:#545465}
+button,input,textarea{font:inherit;padding:10px;max-width:100%}button:disabled{opacity:.5}textarea{width:100%;box-sizing:border-box;min-height:12em;font-family:ui-monospace,monospace;font-size:13px}
+.warning{background:#fff4d8;padding:14px;border-radius:10px;line-height:1.7}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold}#status[data-kind="error"]{color:#a32020}#status[data-kind="ok"]{color:#1c6b3a}
+#transaction,#account,#token,#next{overflow-wrap:anywhere}code{font-family:ui-monospace,monospace}
+</style></head><body><main>
+<header><span class="badge">テストネットの道具（42 Chain Testnet・このパソコンだけの画面）</span><h1>testCAW（だれでももらえる）を置く</h1>
+<p class="warning"><strong>本物の CAW ではありません。</strong>42 Chain Testnet に、価値のない testCAW（TestCAWFaucet）を置きます。だれでも 1 日 1 回、10,000,000 testCAW をもらえます。置いたウォレットだけは、ほかに作って渡すこともできます。手数料は TEST42 です（<a id="faucet" href="#" target="_blank" rel="noreferrer">テストネットの配布所</a>でもらえます）。本番のチェーンには何も送りません。</p>
+<p class="dim">チェーン：<span id="chain"></span></p>
+<p><button id="switch-network">42 Chain Testnet に切り替える</button> <button id="connect">ウォレットを接続</button></p>
+<p class="dim">つないだウォレット：<span id="account">未接続</span>　手数料（TEST42）：<span id="gas">—</span></p>
+<p class="dim">testCAW の住所：<span id="token">—</span></p></header>
+<section><h2>1. 置く</h2>
+<p class="note">ビルドした TestCAWFaucet をそのまま置き、置いたあとでチェーンのコードがビルドと一致することを確かめます。</p>
+<p><label><input type="checkbox" id="ack" disabled> 42 Chain Testnet に置くこと、手数料（TEST42）がかかること、置いたものは消せないことを確かめました</label></p>
+<p><button id="go" disabled>MetaMaskで確認する</button></p></section>
+<section><h2>2. testCAW をもらう</h2>
+<p class="note">名前コントラクトを置くときに、3 つのローンチ名の代金 3,000,000 testCAW を燃やします。先に 1 回もらってください。</p>
+<p class="dim">持っている testCAW：<span id="mine">—</span>　次にもらえるのは：<span id="next-claim">—</span></p>
+<p><button id="claim" disabled>testCAW をもらう（MetaMaskで確認する）</button></p></section>
+<section><h2>3. 記録と次の手順</h2>
+<p class="note">この記録は、次の配置画面を作るのに使います。<code>web</code> で次のコマンドを流してください。</p>
+<p><code id="next">—</code></p>
+<p><textarea id="record" readonly></textarea></p>
+<p><button id="copy-record">記録をコピー</button></p>
+<p id="status" role="status">「42 Chain Testnet に切り替える」を押してから、「ウォレットを接続」を押してください。</p><p id="transaction"></p></section>
+</main><script type="module" src="/testnet-token.js"></script></body></html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReCAW 共通データ確認</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#faf8f1;color:#191a2e;margin:0}
+main{max-width:900px;margin:auto;padding:24px}header,.panel,.action{background:white;border:1px solid #e1ddcf;border-radius:16px;padding:20px;margin-bottom:16px}
+.badge{background:#fac237;padding:6px 10px;border-radius:20px;font-weight:bold}.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}.panel{margin:0}
+button,select{font:inherit;padding:10px;max-width:100%}.note{line-height:1.7}.post{white-space:pre-wrap;overflow-wrap:anywhere}.dim{color:#545465}small{overflow-wrap:anywhere}
+.warning{background:#fff4d8;padding:14px;border-radius:10px;line-height:1.7}.action>*{margin-block:12px}#action-status{white-space:pre-wrap;overflow-wrap:anywhere}#transaction{overflow-wrap:anywhere}
+</style></head><body><main>
+<header><span class="badge">このパソコンだけの試験</span><h1>ReCAW 共通データ確認</h1>
+<p class="note">Infinite Driveの記録を試験用Indexerから読み取ります。両方の欄は同じ記録を参照します。これは各SNSの完成画面ではありません。</p>
+<p class="note">IDGRAMの投稿元による表示分離や、QL1の読み取りは確認していません。</p>
+<p class="note"><a href="/idgram/">本物のIDGRAM画面で同じ記録を見る（読み取り専用）</a></p>
+<p id="status" role="status">読み込んでいます…</p><label for="post">確認する投稿</label> <select id="post" disabled></select> <button id="refresh">読み取りを更新</button></header>
+<div class="panels"><section class="panel"><h2>IDGRAMの確認欄</h2><div id="idgram"></div></section><section class="panel"><h2>CAWGRAMの確認欄</h2><div id="cawgram"></div></section></div>
+<p class="dim">更新は保存済みの同期結果の再読み込みです。チェーンに自動同期するものではありません。チェーンの最終確定は未確認です。</p>
+<section class="action"><h2>本番チェーンで試す</h2>
+<p class="warning">この操作はInfinite Driveの本番チェーンに記録され、ネットワーク手数料がかかります。取り消し後も履歴は残ります。投稿先コントラクトは未監査の試作です。MetaMaskで高リスク警告が出たら拒否してください。</p>
+<p>選択した投稿について、CAWIDの現在の状態に応じてReCAWまたは取り消しを試します。署名画面には本文ではなく計算された値が表示されます。上の投稿内容を確認してください。</p>
+<button id="switch-network">Infinite Driveに切り替える</button> <button id="connect">ウォレットを接続</button><p><label for="trial-token">使うCAWID</label> <select id="trial-token"></select></p>
+<button id="prepare" disabled>選択内容を確認して署名</button>
+<p><label><input type="checkbox" id="ack"> チェーン上に記録が残り、手数料がかかることを確認しました</label></p>
+<button id="send" disabled>MetaMaskで送信内容を確認</button>
+<p><button id="check-pending">前の送信結果を確認</button> <span class="dim">送信のあとに画面が止まったとき、チェーンとIndexerで結果を確かめます。取引は送りません。</span></p>
+<p id="action-status" role="status">ウォレット接続後にCAWIDを選んでください。</p><p id="transaction"></p>
+</section></main><script type="module" src="/compare.mjs"></script><script type="module" src="/action.js"></script></body></html>

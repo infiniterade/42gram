@@ -1,0 +1,67 @@
+# 42GRAM CAW Social validator Worker — rehearsal (通し稽古, testCAW) template: AnchorV4Bound
+# RC2 (bound-v3, posting keys) on 42 Chain. The same Worker code as wrangler.toml (the trial's
+# validator), with its own name, D1, page and contracts. Replace every
+# __REHEARSAL_...__ placeholder (docs/REHEARSAL.md), then:
+#   npx wrangler d1 create idgram-validator-rehearsal
+#   npx wrangler deploy -c wrangler.rehearsal.toml
+# No secrets here. The wallet key is set once by the owner, after the first deploy,
+# straight from its file (never through the screen or chat):
+#   (Get-Content $HOME\idgram-validator\validator-key-rehearsal.txt) | npx wrangler secret put VALIDATOR_PRIVATE_KEY -c wrangler.rehearsal.toml
+# Its own wallet (node real-post-trial/new-validator-wallet.mjs rehearsal): two validators sending from one wallet
+# put their transactions out of order (README.md).
+# Needs Workers Paid: one hand-over takes about 10 ms of CPU (the first about 60 ms).
+name = "idgram-validator-rehearsal"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`, e2e/anvil-v4.mjs)
+# and uploaded exactly as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+# RC2 (2026-12-02): a new database, so nothing waiting for the bound-v2 anchor is mixed in (v2's is kept).
+database_name = "idgram-validator-rehearsal-v3"
+database_id = "47e489d3-6c64-49be-98e8-82e1da5fc513"
+
+# Once a minute; each run keeps sending for about 50 seconds (CRON_SECONDS).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+CHAIN_ID = "421018"
+ANCHOR_VERSION = "4"
+ANCHOR_FORMAT = "bound-v3"
+ANCHOR_ADDRESS = "0xA605586dd4e4b7F0D0E19B8f5A6627D9bb63C587"
+# Name NFT contracts whose owners may post: the rehearsal CawNamesV2 only.
+COLLECTIONS = "0xC55e547EC4cd114B43e8DdF4576a66EE39476F1A"
+# The validator's own name (tips go there): @42gramsender, #3 (made at placement by the launcher, as in
+# production), moved from the rehearsal owner to the rehearsal validator wallet
+# 0x0C65E1F3a764b47e8Df737dd88d81774294ad041 (a MetaMask account from a second Secret Recovery Phrase;
+# its key is given to this Worker only as the secret VALIDATOR_PRIVATE_KEY). Before 2026-12-02 it was #5
+# of the earlier names contract; the validator before that (@idgramsender, 0x164e…Afc1E, key in a file)
+# is kept in validator.rehearsal.json for its tips.
+VALIDATOR_TOKEN_ID = "3"
+# Each event must tip at least MIN_TIP_42 worth of CAW at CAW_PER_42 CAW per 42.
+MIN_TIP_42 = "0.0005"
+# Larger events cost more to send: TIP_PER_KB_42 more for every started 1,024 bytes
+# of body beyond TIP_FREE_BODY_BYTES (shared/tip-size.mjs).
+TIP_PER_KB_42 = "0.0001"
+TIP_FREE_BODY_BYTES = "2048"
+CAW_PER_42 = "21000000"
+# Pages that may hand events over from the browser: the rehearsal site only.
+# Also the rehearsal page served on the owner's PC (web/scripts/serve-site.mjs,
+# port 8798) while MetaMask warns about the pages.dev address (docs/REHEARSAL.md).
+ALLOWED_ORIGINS = "https://idgram-rehearsal.pages.dev,http://127.0.0.1:8798"
+RPC_URL = "https://evm-rpc.infinitedrive.xyz"
+# The most 42 the validator may spend on gas in one UTC day.
+DAILY_LIMIT_42 = "0.1"
+# Items per transaction: 1 to 50 (the Bound anchor's limit; the validator refuses other values).
+MAX_BATCH = "50"
+# Per name: events per UTC day, and events waiting at the same time.
+ACCOUNT_DAILY_LIMIT = "300"
+MAX_WAITING_PER_NAME = "5"
+CRON_SECONDS = "50"

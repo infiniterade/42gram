@@ -1,0 +1,16 @@
+{
+  "name": "@cawgram/ql1-worker",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "description": "CAWGRAM's QL1 reader on Cloudflare Workers (D1 + Cron): reads the CAW community port on QL1 and serves the timeline",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": { "node": ">=22.13.0" },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "miniflare": "4.20260730.0"
+  }
+}

@@ -1,0 +1,28 @@
+/* CAWGRAM: IDGRAM's look (public.css) plus a few read-only pieces. */
+.cg-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.main-head:has(.cg-tabs[hidden]) { padding-bottom: 14px; }
+.cg-tabs a.filter { display: inline-block; text-decoration: none; }
+.cg-tabs[hidden], .cg-search[hidden] { display: none; }
+.cg-search { display: flex; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
+.cg-search input {
+  flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
+  background: var(--surface); color: var(--ink); font-size: calc(15px * var(--text-scale));
+}
+.cg-sources { padding-top: 10px; }
+.cg-chain {
+  font-family: var(--mono); font-size: calc(11px * var(--text-scale)); font-weight: 700; line-height: 1;
+  padding: 3px 6px; border-radius: 6px; align-self: center;
+}
+.cg-chain-id { background: #1f6f5c; color: #fff; }
+.cg-chain-ql1 { background: #2f5aa8; color: #fff; }
+.act.cg-count { cursor: default; }
+.act.cg-count:hover { background: transparent; color: var(--muted); }
+a.act { text-decoration: none; }
+.post-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-link { overflow-wrap: anywhere; text-underline-offset: 3px; }
+.cg-note { margin-top: 6px; font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.cg-section { padding: 14px 24px 6px; font-size: calc(15px * var(--text-scale)); font-weight: 800; border-top: 1px solid var(--line); }
+.cg-more { display: flex; justify-content: center; padding: 18px 0 40px; }
+.cg-more [hidden] { display: none; }
+.cg-name { margin: 14px 24px 0; }
+#view-top .text-link { margin: 12px 24px 0; }

@@ -1,0 +1,55 @@
+# 42GRAM Indexer Worker — the public testnet (42 Chain Testnet, docs/TESTNET.md).
+# The same as wrangler.rehearsal.toml with the testnet's own Worker, D1, page and
+# contracts (testCAW / CawNamesV2 / AnchorV4Bound placed through /testnet-token/,
+# /place-testnet-names/ and /place-testnet-anchor/). Replace every __TESTNET_...__
+# with the anchor page's 「記録」 (indexerProfile) and the token page's record, then:
+#   npx wrangler d1 create idgram-indexer-testnet
+#   (write its database_id below)
+#   npx wrangler deploy -c wrangler.testnet.toml
+# No secrets are stored here. Its own Worker and D1: deploying this never replaces
+# the rehearsal's or production's Worker, or reads their databases.
+name = "idgram-indexer-testnet"
+main = "dist/worker.mjs"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+# dist/worker.mjs is built and tested beforehand (`npm run build`) and uploaded as it is.
+no_bundle = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "idgram-indexer-testnet"
+database_id = "3db01eb6-730c-43a8-868c-9437657deb7d"
+
+# Once a minute: read the new blocks (the first runs catch up from the deployment blocks).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+RPC_URL = "https://evm-rpc-testnet.infinitedrive.xyz"
+# Pages that may ask for a sync or a chain read: the testnet site only.
+# (No READ_ORIGINS: CAWGRAM never shows testnet posts.)
+# Also the testnet page served on the owner's PC (web/scripts/serve-site.mjs, port 8798).
+ALLOWED_ORIGINS = "https://42g-testnet.pages.dev,http://127.0.0.1:8798"
+CRON_SECONDS = "45"
+
+# The testnet anchor page's indexerProfile (RC3, bound-v3 on 421018001, the testnet's testCAW; placed 2026-12-07,
+# replacing RC2 0xDe1d…EAc9: the Indexer's D1 is emptied when this is deployed).
+# The block numbers stay unquoted: wrangler refuses the file until they are written in.
+[vars.PROFILE]
+chainId = 421018001
+anchorVersion = 4
+anchorFormat = "bound-v3"
+genesisBlockHash = "0x07b7115eb5ae861e5b5d2a82a9c71cb942468efe9ab85662b55b13836247ffcf"
+anchorAddress = "0xc486Cb8AAd8122e9062bDAFcaDDb85e5A0f86B8A"
+anchorDeploymentBlock = 4993755
+anchorRuntimeCodeHash = "0x74685c72e95904527f9180d13e4c0869145d8354af262e075219289807457e72"
+chunkSize = 400
+maxBlockCount = 2000
+confirmations = 0
+tokenAddress = "0x8A1c1fBbdfb6284542E941D58768D62089DcD2Ff"
+collections = [
+  { address = "0x685D8CfAE1c6205F117569941c144454b6733eeB", deploymentBlock = 4958604, runtimeCodeHash = "0xeb92e8b642bdc0b2e9d13c4e1460d8b4fbda4e57cf167afe086023136ae8ad5c" }
+]

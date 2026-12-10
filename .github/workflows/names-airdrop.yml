@@ -1,0 +1,239 @@
+name: CAW NAME V2 delivery list
+
+# The production names contract (CawNamesV2) delivers the QL1 names at launch.
+# rehearsal: builds a made-up QL1-shaped list (3,927 names), deploys CawNamesV2
+#   on a disposable Anvil chain, delivers every batch and checks the result.
+# snapshot: reads the real QL1 names at the latest block (read-only) and builds
+#   the list, to count holders and contract-held names before the real snapshot.
+on:
+  push:
+    paths:
+      - "src/CawNamesV2.sol"
+      - "src/CawNamesV2Launcher.sol"
+      - "src/CawNamePrice.sol"
+      - "test/CawNamesV2.t.sol"
+      - "test/CawNamesV2Launcher.t.sol"
+      - "test/mocks/MockCAW.sol"
+      - "names-airdrop/**"
+      - "indexer/ql1/src/rpc.mjs"
+      - "src/trial/TrialCawNamesV2*.sol"
+      - "web/src/names-airdrop-trial*"
+      - "web/src/names-trial-artifacts.json"
+      - "web/src/names-mint.mjs"
+      - "web/src/caw-deposit.mjs"
+      - "web/src/production-contracts.mjs"
+      - "web/test/names-mint-anvil-e2e.mjs"
+      - "web/src/names-production-*"
+      - "web/src/names-rehearsal-contracts.mjs"
+      - "web/src/rehearsal-token*"
+      - "web/scripts/build-place-rehearsal.mjs"
+      - "web/test/place-rehearsal-anvil-e2e.mjs"
+      - "web/test/rehearsal-token-anvil-e2e.mjs"
+      - "indexer/real-post-trial/place-*.html"
+      - "indexer/real-post-trial/rehearsal-token.html"
+      - "src/CAWDBPAnchorV4Bound.sol"
+      - "src/trial/TestCAW.sol"
+      - "indexer/real-post-trial/airdrop*"
+      - ".github/workflows/names-airdrop.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths:
+      - "src/CawNamesV2.sol"
+      - "src/CawNamesV2Launcher.sol"
+      - "src/CawNamePrice.sol"
+      - "test/CawNamesV2.t.sol"
+      - "test/CawNamesV2Launcher.t.sol"
+      - "test/mocks/MockCAW.sol"
+      - "names-airdrop/**"
+      - "indexer/ql1/src/rpc.mjs"
+      - "src/trial/TrialCawNamesV2*.sol"
+      - "web/src/names-airdrop-trial*"
+      - "web/src/names-trial-artifacts.json"
+      - "web/src/names-mint.mjs"
+      - "web/src/caw-deposit.mjs"
+      - "web/src/production-contracts.mjs"
+      - "web/test/names-mint-anvil-e2e.mjs"
+      - "web/src/names-production-*"
+      - "web/src/names-rehearsal-contracts.mjs"
+      - "web/src/rehearsal-token*"
+      - "web/scripts/build-place-rehearsal.mjs"
+      - "web/test/place-rehearsal-anvil-e2e.mjs"
+      - "web/test/rehearsal-token-anvil-e2e.mjs"
+      - "indexer/real-post-trial/place-*.html"
+      - "indexer/real-post-trial/rehearsal-token.html"
+      - "src/CAWDBPAnchorV4Bound.sol"
+      - "src/trial/TestCAW.sol"
+      - "indexer/real-post-trial/airdrop*"
+      - ".github/workflows/names-airdrop.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+    inputs:
+      block:
+        description: "QL1 block to read (empty: the latest)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    name: Deliver 3,927 names on Anvil
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pinned dependencies
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.8.7
+      - name: Install Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install shared dependencies (repository root, shared/)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile CawNamesV2, its launcher and mock CAW
+        run: forge build
+      - name: Install locked dependencies
+        working-directory: names-airdrop
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: List and snapshot tests
+        working-directory: names-airdrop
+        run: npm test
+      - name: Start disposable Anvil EVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 --hardfork cancun --gas-limit 10000000 > "$RUNNER_TEMP/names-airdrop-anvil.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 -H 'Content-Type: application/json' \
+              --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' \
+              http://127.0.0.1:8545 | grep -q '"result":"0x7a69"'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/names-airdrop-anvil.log"
+          exit 1
+      - name: Deliver every batch and check every name
+        working-directory: names-airdrop
+        run: npm run rehearsal
+
+  page:
+    name: Delivery trial page (/airdrop/) on Anvil
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pinned dependencies
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.8.7
+      - name: Install Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install shared dependencies (repository root, shared/)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile the trial contracts and testCAW
+        run: forge build
+      - name: Check that the page deploys what this build produced
+        run: node web/scripts/names-trial-artifacts.mjs --check
+      - name: Install browser SDK dependencies
+        working-directory: web
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save
+      - name: Install Indexer dependencies
+        working-directory: indexer
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save
+      - name: Page rules
+        working-directory: web
+        run: node --test test/names-airdrop-trial-core.test.mjs
+      - name: Start disposable Anvil (chain 421018, not a fork)
+        shell: bash
+        run: |
+          set -euo pipefail
+          anvil --host 127.0.0.1 --port 18546 --chain-id 421018 --hardfork cancun --gas-limit 10000000 > "$RUNNER_TEMP/airdrop-anvil.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 -H 'Content-Type: application/json' \
+              --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' \
+              http://127.0.0.1:18546 | grep -q '"result":"0x66c9a"'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/airdrop-anvil.log"
+          exit 1
+      - name: Go through all seven steps in the bundled page
+        run: node indexer/real-post-trial/airdrop-anvil-e2e.mjs
+      - name: Production mint rules and the CAW deposit box (CawNamesV2, Anchor V4, a CAW stand-in)
+        env:
+          NAMES_MINT_E2E_RPC: http://127.0.0.1:18546
+        run: node web/test/names-mint-anvil-e2e.mjs
+      - name: Rehearsal placement pages (production placement code, testCAW) and restore from the chain
+        env:
+          PLACE_REHEARSAL_E2E_RPC: http://127.0.0.1:18546
+        run: node web/test/place-rehearsal-anvil-e2e.mjs
+      - name: Rehearsal testCAW tool (42 Chain's testCAW code at its address)
+        env:
+          REHEARSAL_TOKEN_E2E_RPC: http://127.0.0.1:18546
+        run: node web/test/rehearsal-token-anvil-e2e.mjs
+
+  snapshot:
+    name: Read the QL1 names (read-only)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref_name, 'caw-names-airdrop'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install shared dependencies (repository root, shared/)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install locked dependencies
+        working-directory: names-airdrop
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Read every name, owner and owner type at one block
+        working-directory: names-airdrop
+        env:
+          BLOCK: ${{ inputs.block }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/names"
+          if [ -n "${BLOCK:-}" ]; then
+            node scripts/snapshot-ql1.mjs --block "$BLOCK" --out "$RUNNER_TEMP/names/snapshot.json" | tee "$RUNNER_TEMP/names/snapshot-summary.json"
+          else
+            node scripts/snapshot-ql1.mjs --out "$RUNNER_TEMP/names/snapshot.json" | tee "$RUNNER_TEMP/names/snapshot-summary.json"
+          fi
+      - name: Build the delivery list
+        working-directory: names-airdrop
+        run: |
+          set -euo pipefail
+          node scripts/build-list.mjs "$RUNNER_TEMP/names/snapshot.json" "$RUNNER_TEMP/names/list.json" | tee "$RUNNER_TEMP/names/list-summary.json"
+          {
+            echo '### QL1 names snapshot'
+            echo '```json'
+            cat "$RUNNER_TEMP/names/snapshot-summary.json"
+            cat "$RUNNER_TEMP/names/list-summary.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ql1-names-snapshot
+          path: ${{ runner.temp }}/names
+          retention-days: 14

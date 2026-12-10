@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ja" data-theme="day">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fac237" />
+    <meta name="description" content="BNB Chain / Ethereum の USDT から、42 Chain の CAW を買うまでの5つの手順と見積もり計算機。" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>CAW購入ガイド — BNB / ETH から 42 Chain の CAW へ｜42GRAM</title>
+    <script type="module" src="/src/buy/buy-guide.mjs"></script>
+  </head>
+  <body>
+<div class="shell">
+      <header class="rail">
+        <a class="wordmark" data-gram-home href="/">42GRAM</a>
+        <div>
+          <div class="page-name">CAWを買う</div>
+          <div class="page-sub">BNB / ETH から 42 Chain の CAW へ</div>
+        </div>
+        <a class="btn-home" data-gram-home href="/">42GRAMに戻る</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Day / Night 表示を切り替える">Night表示に切替</button>
+      </header>
+    <main>
+      <h1>CAW 購入ガイド<br />BNB / ETH チェーン → 42 Chain</h1>
+      <p class="lead">
+        手元の USDT を出発点に、ブリッジとスワップを <strong>5つの手順</strong> でつないで、最終的に 42 Chain 上の CAW に変えるためのガイドです。
+        署名は各公式サイトで自分で行います。このページは「今どのチェーンにいて、次に何をするか」を迷わないための案内役です。
+      </p>
+
+      <div class="route" aria-label="ルート全体図">
+        <div class="node dual">USDT<small>BNB Chain (56) または Ethereum (1)</small></div>
+        <span class="arrow">→</span>
+        <div class="node">USDT<small>42 Chain (421018)</small></div>
+        <span class="arrow">→</span>
+        <div class="node">QOM<small>42 Chain 上でスワップ</small></div>
+        <span class="arrow">→</span>
+        <div class="node">QOM<small>QL1 (766) へブリッジ</small></div>
+        <span class="arrow">→</span>
+        <div class="node">qCAW<small>QL1 上でスワップ</small></div>
+        <span class="arrow">→</span>
+        <div class="node final">CAW<small>42 Chain に着金</small></div>
+      </div>
+
+      <!-- Calculator -->
+      <section class="panel calc" id="calcPanel" aria-label="見積もり計算機">
+        <h2>見積もり計算機 — いくらで何枚買える？</h2>
+        <p class="calc-lead">
+          42 Chain の Dontpanic（<strong>USDT → 42 → FISH → QOM</strong>）と QL1 の QomSwap（<strong>QOM → qCAW</strong>）のプールの残高を直接読んで、
+          スワップで実際に届く量を計算します。買う量が大きいほど 1枚あたりが高くなる分（価格インパクト）も入っています。qCAW 1枚 ＝ CAW 1枚です。
+        </p>
+
+        <div class="price-status" id="priceStatus" role="status" aria-live="polite">プールの残高を読んでいます…</div>
+        <div class="btnrow">
+          <button class="btn ghost small" id="fetchPriceBtn" type="button">価格を読み直す</button>
+        </div>
+
+        <div class="calc-grid">
+          <div class="field">
+            <label for="inputUsdt">スワップに回す USDT</label>
+            <input id="inputUsdt" type="text" inputmode="decimal" placeholder="例： 100" autocomplete="off" />
+          </div>
+          <div class="swap-mark" aria-hidden="true">⇄</div>
+          <div class="field">
+            <label for="inputCaw">欲しい CAW 枚数</label>
+            <input id="inputCaw" type="text" inputmode="numeric" placeholder="例： 10000000000" autocomplete="off" />
+          </div>
+        </div>
+        <p class="calc-note">どちらか一方を入れると、もう一方を計算します（ブリッジ手数料は下で足します）。</p>
+
+        <div class="field calc-buffer">
+          <label>スリッページの余裕（実行までに値段が動く分）</label>
+          <div class="pills" id="bufferPills">
+            <button class="pill" type="button" data-buffer="0.01">1%</button>
+            <button class="pill" type="button" data-buffer="0.03">3%</button>
+            <button class="pill active" type="button" data-buffer="0.05">5%</button>
+            <button class="pill" type="button" data-buffer="0.10">10%</button>
+          </div>
+        </div>
+
+        <div class="breakdown" aria-label="見積もり内訳">
+          <div class="row"><span class="k">今の値段</span><span class="v" id="bdSpot">—</span></div>
+          <div class="row"><span class="k">手順2で届く QOM</span><span class="v" id="bdQom">—</span></div>
+          <div class="row"><span class="k">価格インパクト</span><span class="v" id="bdImpact">—</span></div>
+          <div class="row total"><span class="k">届く CAW（目安）</span><span class="v" id="bdCaw">—</span></div>
+          <div class="row"><span class="k">少なくとも届く CAW（余裕分を引いた数）</span><span class="v" id="bdMin">—</span></div>
+          <div class="fee-control">
+            <label for="bridgeFeePer">Zaphod ブリッジ手数料（1回あたり）</label>
+            <span class="fee-input-wrap"><span class="fee-unit">$</span><input id="bridgeFeePer" type="text" inputmode="decimal" value="2.00" autocomplete="off" aria-describedby="bridgeFeeNote" /></span>
+            <span class="fee-x3">× 3回分（手順1・3・5）</span>
+          </div>
+          <p class="fee-note" id="bridgeFeeNote">2026-11-23 に Zaphod 実画面で確認した1ルートの実例： Bridge fee ≈4.44 [42]（$2.00）。ルートや金額で変わる場合があります。ガス代は別に、各チェーンで少し要ります。</p>
+          <div class="row"><span class="k">ブリッジ手数料（3回分）</span><span class="v" id="bdBridgeFeeTotal">$6.00</span></div>
+          <div class="row recommend"><span class="k">用意する USDT（スワップ分 ＋ ブリッジ手数料）</span><span class="v" id="bdRecommend">—</span></div>
+        </div>
+
+        <div class="panel warn" role="note">
+          <p><strong>価格インパクトに注意：</strong>このルートはプールが小さく、特に 42 Chain の FISH → QOM で値段が大きく動きます。インパクトが 10% を超えるときは、何回かに分けて買うと届く量が増えることがあります。表示は今の残高からの見積もりです。<strong>まず少額で試して</strong>、実際に届いた量を確かめてから本番の額を決めてください。</p>
+        </div>
+      </section>
+
+      <!-- Wallet -->
+      <section class="panel" id="walletPanel" aria-label="ウォレット">
+        <div class="wallet-head">
+          <h2>ウォレット</h2>
+          <span class="chain-now off" id="chainNow">未接続</span>
+        </div>
+        <p class="wallet-status" id="walletStatus">MetaMask などの EVM ウォレットを接続すると、今いるチェーンの表示・チェーン切替・42 / QOM の残高確認がこのページからできます。接続しなくてもガイドは読めます。</p>
+        <p class="addr" id="walletAddr" hidden></p>
+        <div class="bal-grid" id="balGrid" hidden>
+          <div class="bal"><div class="t">42 Chain のガス残高</div><div class="v" id="bal42">— <span>42</span></div></div>
+          <div class="bal"><div class="t">QL1 のガス残高</div><div class="v" id="balQom">— <span>QOM</span></div></div>
+          <div class="bal"><div class="t">接続中チェーンの残高</div><div class="v" id="balCur">—</div></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" id="connectBtn" type="button">ウォレットを接続</button>
+          <button class="btn ghost" id="refreshBalBtn" type="button" disabled>残高を更新</button>
+          <button class="btn ghost" id="add42Btn" type="button">42 Chain を追加 / 切替</button>
+          <button class="btn ghost" id="addQl1Btn" type="button">QL1 を追加 / 切替</button>
+        </div>
+        <p class="note" style="font-size:13px;color:var(--muted);margin-top:10px;">
+          追加されるネットワーク — 42 Chain: Chain ID 421018 / 通貨 42 / RPC <span class="mono">https://evm-rpc.infinitedrive.xyz</span> ・ QL1: Chain ID 766 / 通貨 QOM / RPC <span class="mono">https://evm-rpc-ql1.foxxone.one</span>。ウォレットの承認画面で内容を確認してから承認してください。
+        </p>
+      </section>
+
+      <!-- Prep -->
+      <section class="panel" aria-label="事前準備">
+        <h2>始める前に用意するもの</h2>
+        <ul class="prep">
+          <li><strong>USDT</strong> — BNB Chain か Ethereum のどちらかに、購入に回す分を用意する（出発チェーンは手順1で選ぶ）。</li>
+          <li><strong>出発チェーンのガス</strong> — BNB Chain なら BNB、Ethereum なら ETH を少量。手順1のブリッジ送信に使う。</li>
+          <li><strong>42 Chain のガス（42）</strong> — 手順2のスワップと手順3のブリッジ送信に使う。手順1の着金時に少量付く場合があるので、着金後に残高を確認する。</li>
+          <li><strong>QL1 のガス（QOM）</strong> — 手順4のスワップと手順5のブリッジ送信に使う。手順3で QOM 自体が QL1 に届くので、その一部をガスに残す。</li>
+          <li><strong>同じウォレットアドレス</strong> — 全手順を通して同じアドレスで進める。途中でアドレスを変えると着金先がずれる。</li>
+        </ul>
+      </section>
+
+      <div class="panel warn" role="note">
+        <p><strong>最初は少額で試すのが安全です。</strong>ブリッジは着金まで時間がかかることがあります。着金を確認してから次の手順へ進んでください。金額・送信先チェーン・トークンを、署名する直前にもう一度見直してください。</p>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-wrap" aria-label="進捗">
+        <div class="progress-meta"><span>進捗</span><span id="progressText">0 / 5 完了</span></div>
+        <div class="bar"><div id="progressBar"></div></div>
+        <div class="btnrow">
+          <button class="btn ghost small" id="resetBtn" type="button">進捗をリセット</button>
+        </div>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:6px;">進捗と計算機の入力は自動保存されます。ページを閉じて再開しても、続きから再開できます。</p>
+      </div>
+
+      <!-- STEP 1 -->
+      <section class="step" data-step="1" id="step1">
+        <div class="step-top">
+          <div class="num">1</div>
+          <div class="step-head">
+            <h3>USDT を 42 Chain へブリッジ</h3>
+            <div class="tags">
+              <span class="tag site">Zaphod Bridge</span>
+              <span class="tag chain">BNB (56) / ETH (1) → 42 Chain (421018)</span>
+              <span class="tag gas">ガス: BNB または ETH</span>
+            </div>
+          </div>
+          <span class="state">未着手</span>
+        </div>
+        <ol class="how">
+          <li>下のボタンで Zaphod Bridge を開き、ウォレットを接続する。</li>
+          <li>送り元チェーンを <strong>BNB Chain</strong> か <strong>Ethereum</strong>（USDT がある方）、送り先を <strong>42 Chain</strong> にする。</li>
+          <li>トークンは <strong>USDT</strong>、金額を入力する。</li>
+          <li>内容を確認してブリッジを実行し、署名する。</li>
+          <li>42 Chain に切り替えて、USDT の着金を確認する（このページの残高更新でも 42 のガス残高を確認できる）。</li>
+        </ol>
+        <div class="linked-box" id="linkedStep1">ブリッジする USDT： ページ上部の計算機で金額を入れると、用意する額がここに出ます。</div>
+        <div class="bridge-facts" aria-label="Zaphod ブリッジ実確認データ">
+          <div class="bf-title">ZAPHOD — 実画面で確認（2026-11-23）</div>
+          <div class="bf-row"><span class="bf-k">Signer threshold</span><span class="bf-v">2 / 4</span></div>
+          <div class="bf-row"><span class="bf-k">Bridge fee</span><span class="bf-v">≈4.44 [42] <span class="bf-sub">($2.00)</span></span></div>
+          <div class="bf-row"><span class="bf-k">Network fee</span><span class="bf-v">~0.001392 [42]</span></div>
+          <div class="bf-row"><span class="bf-k">Estimated time</span><span class="bf-v">~30–60s</span></div>
+          <div class="bf-row"><span class="bf-k">Route status</span><span class="bf-v bf-ok"><span class="bf-dot" aria-hidden="true"></span>Operational</span></div>
+          <p class="bf-note">確認時点では Operational でした。Route status は変動します — Degraded 表示のときは待つ方が安全です。手数料・所要時間はルートや金額で変わる場合があります。</p>
+        </div>
+        <p class="note">着金まで時間がかかる場合があります。Zaphod 側の履歴で処理状況を確認し、着金するまで手順2に進まないでください。</p>
+        <div class="btnrow">
+          <button class="btn ghost small" type="button" data-switch="bnb">BNB Chain に切替</button>
+          <button class="btn ghost small" type="button" data-switch="eth">Ethereum に切替</button>
+          <button class="btn ghost small" type="button" data-switch="c42">42 Chain に切替</button>
+        </div>
+        <div class="btnrow">
+          <a class="btn primary" href="https://bridge.zaphod.one/" target="_blank" rel="noopener">Zaphod Bridge を開く</a>
+          <button class="btn ghost" type="button" data-done>着金を確認した ✓</button>
+        </div>
+        <div class="done-banner">✓ 手順1 完了 — USDT は 42 Chain 上にあります</div>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="step" data-step="2" id="step2">
+        <div class="step-top">
+          <div class="num">2</div>
+          <div class="step-head">
+            <h3>USDT → 42 → FISH → QOM にスワップ</h3>
+            <div class="tags">
+              <span class="tag site">Dontpanic</span>
+              <span class="tag chain">42 Chain (421018)</span>
+              <span class="tag gas">ガス: 42</span>
+            </div>
+          </div>
+          <span class="state">未着手</span>
+        </div>
+        <ol class="how">
+          <li>ウォレットを <strong>42 Chain</strong> に切り替える。</li>
+          <li>下の3つのボタンを <strong>上から順に</strong> 開き、1回ずつスワップする。前のスワップで届いた量を、次の入力にする。</li>
+          <li>各スワップで受け取り量とスリッページを確認してから署名する。</li>
+          <li>42 Chain 上に <strong>QOM</strong> が届いたことを確認する。2回目（42 → FISH）では、次の手順のガス用に 42 を少し残しておく。</li>
+        </ol>
+        <div class="swap-links">
+          <a class="btn primary" href="https://dontpanic.finance/#/swap?poolId=42-usdt" target="_blank" rel="noopener">① USDT → 42</a>
+          <a class="btn primary" href="https://dontpanic.finance/#/swap?pair=0x46Cce7B6b48E1627D7e3f69a68F425cBa833DCC3" target="_blank" rel="noopener">② 42 → FISH</a>
+          <a class="btn primary" href="https://dontpanic.finance/#/swap?pair=0x1baD45BBDF6ec8A6477Fc84f63B383D331510D99" target="_blank" rel="noopener">③ FISH → QOM</a>
+        </div>
+        <p class="note">ガス（42）が足りないとスワップできません。残高が 0 の場合は、手順1の着金時に付いた 42 があるか先に確認してください。</p>
+        <div class="btnrow">
+          <button class="btn ghost small" type="button" data-switch="c42">42 Chain に切替</button>
+          <button class="btn ghost" type="button" data-done>QOM を受け取った ✓</button>
+        </div>
+        <div class="done-banner">✓ 手順2 完了 — QOM は 42 Chain 上にあります</div>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="step" data-step="3" id="step3">
+        <div class="step-top">
+          <div class="num">3</div>
+          <div class="step-head">
+            <h3>QOM を QL1 へブリッジ</h3>
+            <div class="tags">
+              <span class="tag site">Zaphod Bridge</span>
+              <span class="tag chain">42 Chain (421018) → QL1 (766)</span>
+              <span class="tag gas">ガス: 42（送信側）</span>
+            </div>
+          </div>
+          <span class="state">未着手</span>
+        </div>
+        <ol class="how">
+          <li>Zaphod Bridge を開き、ウォレットを接続する（42 Chain に接続した状態で開始）。</li>
+          <li>送り元を <strong>42 Chain</strong>、送り先を <strong>QL1</strong>、トークンを <strong>QOM</strong> にする。</li>
+          <li>金額を入力してブリッジを実行し、署名する。</li>
+          <li>ウォレットを <strong>QL1</strong> に切り替えて、QOM の着金を確認する。</li>
+        </ol>
+        <div class="bridge-facts" aria-label="Zaphod ブリッジ実確認データ">
+          <div class="bf-title">ZAPHOD — 実画面で確認（2026-11-23）</div>
+          <div class="bf-row"><span class="bf-k">Signer threshold</span><span class="bf-v">2 / 4</span></div>
+          <div class="bf-row"><span class="bf-k">Bridge fee</span><span class="bf-v">≈4.44 [42] <span class="bf-sub">($2.00)</span></span></div>
+          <div class="bf-row"><span class="bf-k">Network fee</span><span class="bf-v">~0.001392 [42]</span></div>
+          <div class="bf-row"><span class="bf-k">Estimated time</span><span class="bf-v">~30–60s</span></div>
+          <div class="bf-row"><span class="bf-k">Route status</span><span class="bf-v bf-ok"><span class="bf-dot" aria-hidden="true"></span>Operational</span></div>
+          <p class="bf-note">確認時点では Operational でした。Route status は変動します — Degraded 表示のときは待つ方が安全です。手数料・所要時間はルートや金額で変わる場合があります。</p>
+        </div>
+        <p class="note">QL1 に届いた QOM は、手順4のスワップ元であり、手順4・5のガスでもあります。全額をスワップせず、ガス分を残してください。</p>
+        <div class="btnrow">
+          <button class="btn ghost small" type="button" data-switch="c42">42 Chain に切替</button>
+          <button class="btn ghost small" type="button" data-switch="ql1">QL1 に切替</button>
+        </div>
+        <div class="btnrow">
+          <a class="btn primary" href="https://bridge.zaphod.one/" target="_blank" rel="noopener">Zaphod Bridge を開く</a>
+          <button class="btn ghost" type="button" data-done>QL1 への着金を確認した ✓</button>
+        </div>
+        <div class="done-banner">✓ 手順3 完了 — QOM は QL1 上にあります</div>
+      </section>
+
+      <!-- STEP 4 -->
+      <section class="step" data-step="4" id="step4">
+        <div class="step-top">
+          <div class="num">4</div>
+          <div class="step-head">
+            <h3>QOM → qCAW にスワップ</h3>
+            <div class="tags">
+              <span class="tag site">QomSwap</span>
+              <span class="tag chain">QL1 (766)</span>
+              <span class="tag gas">ガス: QOM</span>
+            </div>
+          </div>
+          <span class="state">未着手</span>
+        </div>
+        <ol class="how">
+          <li>ウォレットを <strong>QL1</strong> に切り替える。</li>
+          <li>下のボタンで QomSwap を開く。入力 <strong>QOM</strong> → 出力 <strong>qCAW</strong> が指定済みのリンクです。</li>
+          <li>金額を入力する（ガス用の QOM を少し残す）。</li>
+          <li>受け取り量を確認してスワップし、署名する。</li>
+          <li>QL1 上に qCAW が届いたことを確認する。</li>
+        </ol>
+        <div class="copyrow">
+          <span class="mono">qCAW: 0xd2140E16aDf37194036865E90BbCA1139b739d0D</span>
+          <button class="btn ghost small" type="button" data-copy="0xd2140E16aDf37194036865E90BbCA1139b739d0D">コピー</button>
+        </div>
+        <p class="note">qCAW をウォレットに表示するには、上記コントラクトアドレスでトークンをインポートします。アドレスが1文字でも違うと別トークンになるので、コピーして使ってください。</p>
+        <div class="btnrow">
+          <button class="btn ghost small" type="button" data-switch="ql1">QL1 に切替</button>
+        </div>
+        <div class="btnrow">
+          <a class="btn primary" href="https://www.qomswap.com/swap?inputCurrency=QOM&outputCurrency=0xd2140E16aDf37194036865E90BbCA1139b739d0D&chainId=766" target="_blank" rel="noopener">QomSwap を開く</a>
+          <button class="btn ghost" type="button" data-done>qCAW を受け取った ✓</button>
+        </div>
+        <div class="done-banner">✓ 手順4 完了 — qCAW は QL1 上にあります</div>
+      </section>
+
+      <!-- STEP 5 -->
+      <section class="step" data-step="5" id="step5">
+        <div class="step-top">
+          <div class="num">5</div>
+          <div class="step-head">
+            <h3>qCAW を 42 Chain へブリッジ → CAW になる</h3>
+            <div class="tags">
+              <span class="tag site">Zaphod Bridge</span>
+              <span class="tag chain">QL1 (766) → 42 Chain (421018)</span>
+              <span class="tag gas">ガス: QOM（送信側）</span>
+            </div>
+          </div>
+          <span class="state">未着手</span>
+        </div>
+        <ol class="how">
+          <li>Zaphod Bridge を開き、ウォレットを接続する（QL1 に接続した状態で開始）。</li>
+          <li>送り元を <strong>QL1</strong>、送り先を <strong>42 Chain</strong>、トークンを <strong>qCAW</strong> にする。</li>
+          <li>金額を入力してブリッジを実行し、署名する。</li>
+          <li>ウォレットを <strong>42 Chain</strong> に切り替える。qCAW は 42 Chain 上では <strong>CAW</strong> として着金する。</li>
+          <li>CAW の着金を確認したら完了です。</li>
+              <li>ウォレットに CAW が表示されないときは、42 Chain 上で CAW のコントラクト（<code>0xce8aEE7148DaA8943453239C42B7b93f984A49F0</code>）をインポートします。
+        </ol>
+        <div class="bridge-facts" aria-label="Zaphod ブリッジ実確認データ">
+          <div class="bf-title">ZAPHOD — 実画面で確認（2026-11-23）</div>
+          <div class="bf-row"><span class="bf-k">Signer threshold</span><span class="bf-v">2 / 4</span></div>
+          <div class="bf-row"><span class="bf-k">Bridge fee</span><span class="bf-v">≈4.44 [42] <span class="bf-sub">($2.00)</span></span></div>
+          <div class="bf-row"><span class="bf-k">Network fee</span><span class="bf-v">~0.001392 [42]</span></div>
+          <div class="bf-row"><span class="bf-k">Estimated time</span><span class="bf-v">~30–60s</span></div>
+          <div class="bf-row"><span class="bf-k">Route status</span><span class="bf-v bf-ok"><span class="bf-dot" aria-hidden="true"></span>Operational</span></div>
+          <p class="bf-note">確認時点では Operational でした。Route status は変動します — Degraded 表示のときは待つ方が安全です。手数料・所要時間はルートや金額で変わる場合があります。</p>
+        </div>
+        <p class="note">着金まで時間がかかる場合があります。Zaphod の履歴と 42 Chain 側のウォレット表示の両方で確認してください。</p>
+        <div class="btnrow">
+          <button class="btn ghost small" type="button" data-switch="ql1">QL1 に切替</button>
+          <button class="btn ghost small" type="button" data-switch="c42">42 Chain に切替</button>
+        </div>
+        <div class="btnrow">
+          <a class="btn primary" href="https://bridge.zaphod.one/" target="_blank" rel="noopener">Zaphod Bridge を開く</a>
+          <button class="btn ghost" type="button" data-done>CAW の着金を確認した ✓</button>
+        </div>
+        <div class="done-banner">✓ 手順5 完了 — CAW は 42 Chain 上にあります。購入完了です。</div>
+      </section>
+
+      <!-- Gas table -->
+      <section class="panel" aria-label="ガス早見表">
+        <h2>ガス早見表</h2>
+        <table class="gas-table">
+          <thead><tr><th>手順</th><th>いるチェーン</th><th>ガス</th></tr></thead>
+          <tbody>
+            <tr><td>1. USDT ブリッジ</td><td>BNB / Ethereum → 42 Chain</td><td>BNB または ETH</td></tr>
+            <tr><td>2. USDT→QOM スワップ</td><td>42 Chain</td><td>42</td></tr>
+            <tr><td>3. QOM ブリッジ</td><td>42 Chain → QL1</td><td>42（送信側）</td></tr>
+            <tr><td>4. QOM→qCAW スワップ</td><td>QL1</td><td>QOM</td></tr>
+            <tr><td>5. qCAW ブリッジ</td><td>QL1 → 42 Chain</td><td>QOM（送信側）</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Troubleshooting -->
+      <section class="panel" aria-label="困ったとき">
+        <h2>困ったとき</h2>
+        <details>
+          <summary>ブリッジしたのに着金しない</summary>
+          <p>まず Zaphod Bridge の履歴で処理状況を確認してください。ブリッジは即時着金ではない場合があります。送信トランザクションが完了しているのに長く届かない場合は、送り先チェーンにウォレットを切り替えたうえで、トークンをインポートして表示を確認してください。</p>
+        </details>
+        <details>
+          <summary>「ガス不足」で署名できない</summary>
+          <p>今いるチェーンのネイティブ通貨が足りていません。上のガス早見表で、その手順に必要なガスを確認してください。特に手順2は 42、手順4・5は QOM が必要です。</p>
+        </details>
+        <details>
+          <summary>ウォレットにトークンが表示されない</summary>
+          <p>着金していても、トークンをインポートするまで表示されないことがあります。qCAW は手順4のコピー用アドレスを使って QL1 上でインポートしてください。チェーンが合っているかも合わせて確認してください。</p>
+        </details>
+        <details>
+          <summary>途中でページを閉じてしまった</summary>
+          <p>進捗と計算機の入力は自動保存されるので、ページを開き直すと続きが復元されます。万一表示が実態と合わない場合は「今どのチェーンに・どのトークンがあるか」を確認してください。USDT が 42 Chain にあれば手順2から、QOM が QL1 にあれば手順4から再開です。</p>
+        </details>
+      </section>
+
+      <p class="foot">
+        リンク先: Zaphod Bridge（bridge.zaphod.one）/ Dontpanic（dontpanic.finance）/ QomSwap（qomswap.com）。各サイトでの署名・実行は利用者自身の判断で行ってください。このページはウォレットの秘密鍵やシードフレーズを扱いません。求められても絶対に入力しないでください。
+      </p>
+    </main>
+    </div><!-- /.shell -->
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

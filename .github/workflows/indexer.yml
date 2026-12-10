@@ -1,0 +1,61 @@
+name: Indexer Node.js
+
+on:
+  push:
+    paths:
+      - "indexer/**"
+      - ".github/workflows/indexer.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths:
+      - "indexer/**"
+      - ".github/workflows/indexer.yml"
+      - "shared/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  indexer:
+    name: CIP-0003 indexer tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install shared dependencies (repository root, shared/)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install exact direct dependencies (lockfile still needed)
+        working-directory: indexer
+        run: npm install --ignore-scripts --no-fund --no-audit --no-save
+      - name: Run indexer unit and integration tests
+        working-directory: indexer
+        run: npm test
+      - name: QL1 reader tests (recorded QL1 history)
+        working-directory: indexer
+        run: npm run test:ql1
+      - name: Install QL1 Worker tools
+        working-directory: indexer/ql1/worker
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: QL1 Worker in Miniflare (local D1 + Cron)
+        working-directory: indexer/ql1/worker
+        run: npm test
+      - name: Install Indexer Worker tools
+        working-directory: indexer/worker
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Indexer Worker read routes in Miniflare (profile fingerprint, health)
+        working-directory: indexer/worker
+        run: npm test
+      - name: Validate staging systemd units
+        run: systemd-analyze verify indexer/deploy/systemd/cawdbp-api.service indexer/deploy/systemd/cawdbp-sync.service indexer/deploy/systemd/cawdbp-sync.timer

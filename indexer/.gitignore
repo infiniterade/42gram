@@ -1,0 +1,28 @@
+node_modules/
+network-profile.json
+data/
+*.log
+dev/
+# Infinite Drive trial (real-post-trial/): saved chain data, backups, and built
+# files stay on the PC. Build them with `npm run build:trial` in web/.
+real-post-trial/*-data/
+real-post-trial/backup-*/
+real-post-trial/action.js
+real-post-trial/names.js
+real-post-trial/post.js
+real-post-trial/v3.js
+real-post-trial/idgram-view/
+real-post-trial/names-trial-photos.json
+real-post-trial/names-v3-validator.json
+real-post-trial/names-v4-validator.json
+real-post-trial/v4.js
+real-post-trial/airdrop.js
+# The rehearsal (通し稽古) placement pages and testCAW tool, built with the
+# owner's rehearsal wallet by `npm run build:place-rehearsal -- 0x…` / build:rehearsal-token in web/.
+real-post-trial/place-rehearsal-names.*
+real-post-trial/place-rehearsal-anchor.*
+real-post-trial/rehearsal-token.js
+# The testnet pages (web: npm run build:place-testnet; docs/TESTNET.md).
+real-post-trial/testnet-token.js
+real-post-trial/place-testnet-names.*
+real-post-trial/place-testnet-anchor.*

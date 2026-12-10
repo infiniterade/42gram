@@ -1,0 +1,14 @@
+[
+ {
+  "tokenId": 1,
+  "name": "elonmusk",
+  "why": "With the previous developer's wallet on QL1. Not copied; the operator mints it when the names contract is deployed, at the normal price (decided 2026-11-15).",
+  "mintAtLaunch": true
+ },
+ {
+  "tokenId": 2,
+  "name": "donaldtrump",
+  "why": "With the previous developer's wallet on QL1. Not copied; the operator mints it when the names contract is deployed, at the normal price (decided 2026-11-15).",
+  "mintAtLaunch": true
+ }
+]

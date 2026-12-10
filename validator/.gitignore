@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.wrangler/
+*.sqlite
+*.sqlite-*
+# Settings for a PC run; the wallet key is never stored in it.
+validator.json

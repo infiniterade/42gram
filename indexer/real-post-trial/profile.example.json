@@ -1,0 +1,17 @@
+{
+  "chainId": 421018,
+  "genesisBlockHash": "0xcdf6d330ca32a6e9d7597c5cf220d77993793a6ea4bc0d8f723ec71f958741ea",
+  "anchorAddress": "0x6ae18c4ed1672c52d3c3140a4288dbc752c0bf4d",
+  "anchorDeploymentBlock": 4223011,
+  "anchorRuntimeCodeHash": "0xa65a39727930f65f0baef63e93ab902fcbb63a016bac666dc4b0831965d7a050",
+  "collections": [
+    {
+      "address": "0x2B8878725CC7906FADb40D315A97B68C4AF95040",
+      "deploymentBlock": 4222741,
+      "runtimeCodeHash": "0x12258f4022cf46a3d46c28e87c23c501707688e70f6e0934f1c1c517f361fe12"
+    }
+  ],
+  "chunkSize": 400,
+  "maxBlockCount": 4000,
+  "confirmations": 0
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通し稽古：testCAW を作って渡す</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#faf8f1;color:#191a2e;margin:0}
+main{max-width:760px;margin:auto;padding:24px}header,section{background:white;border:1px solid #e1ddcf;border-radius:16px;padding:20px;margin-bottom:16px}
+.badge{background:#9fd3ff;padding:6px 10px;border-radius:20px;font-weight:bold}.note{line-height:1.7}.dim{color:#545465}
+button,input{font:inherit;padding:10px;max-width:100%}button:disabled{opacity:.5}input[type=text]{width:100%;box-sizing:border-box}
+.warning{background:#fff4d8;padding:14px;border-radius:10px;line-height:1.7}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold}#status[data-kind="error"]{color:#a32020}#status[data-kind="ok"]{color:#1c6b3a}
+#transaction,#account,#token{overflow-wrap:anywhere}
+</style></head><body><main>
+<header><span class="badge">通し稽古の道具（testCAW・このパソコンだけの画面）</span><h1>testCAW を作って渡す</h1>
+<p class="warning"><strong>本物の CAW ではありません。</strong>価値のない試験用の testCAW を作って、通し稽古で使うウォレット（配置用のウォレット、送り役のウォレットなど）に渡します。作れるのは、testCAW を置いたウォレットだけです。42 Chain に記録されるので、手数料（42）が少しかかります。</p>
+<p class="note"><a href="/place-rehearsal-names/">通し稽古：名前の配置へ</a></p>
+<p><button id="switch-network">42 Chainに切り替える</button> <button id="connect">ウォレットを接続</button></p>
+<p class="dim">つないだウォレット：<span id="account">未接続</span>　持っている testCAW：<span id="mine">—</span></p>
+<p class="dim">testCAW の住所：<span id="token"></span></p></header>
+<section><h2>渡す先と数</h2>
+<p><label>渡す先のウォレットの住所（0x…）<br><input type="text" id="to" autocomplete="off" spellcheck="false" placeholder="0x…"></label></p>
+<p class="dim">渡す先がいま持っている testCAW：<span id="target-balance">—</span></p>
+<p><label>作って渡す数（testCAW、1〜100,000,000）<br><input type="text" id="amount" inputmode="numeric" value="2,100,000"></label></p>
+<p class="dim">配置用のウォレットには、名前の代金 2,000,000 testCAW と少しの余り（初期値は 2,100,000）。送り役のウォレットには、名前1つぶん 1,000,000 testCAW。</p>
+<p><label><input type="checkbox" id="ack"> 渡す先の住所と数を確かめました（もう一度押すと、もう一度作って渡します）</label></p>
+<p><button id="go" disabled>MetaMaskで確認する</button></p>
+<p id="status" role="status">「ウォレットを接続」を押してください。</p><p id="transaction"></p></section>
+</main><script type="module" src="/rehearsal-token.js"></script></body></html>

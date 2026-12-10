@@ -1,0 +1,9 @@
+{
+  "name": "cawdbp",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ipld/dag-cbor": "9.2.7",
+    "ethers": "6.17.0"
+  }
+}
