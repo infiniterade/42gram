@@ -163,3 +163,31 @@ test('cards: each known account\'s CAW NAME picture, read-only pages included; u
     }
   } finally { await mf.dispose(); }
 });
+
+test('post-history: a post\'s versions from the snapshot; a malformed or unknown id is refused (2026-12-12)', async () => {
+  const { encode } = await import('@ipld/dag-cbor');
+  const { getBytes, hexlify } = await import('ethers');
+  const pid = '0x' + 'ab'.repeat(32);
+  const env = (body) => hexlify(encode({ v: 2, body, auth: {}, sig: new Uint8Array(65) }));
+  const setup = async (db) => {
+    await stored(profileFingerprint(profile))(db);
+    await db.prepare("UPDATE blobs SET data = ? WHERE key = 'snapshot'").bind(JSON.stringify({ asOfBlockNumber: 10, asOfBlockHash: '0x' + 'cd'.repeat(32),
+      transfers: [], recaws: [],
+      posts: [{ postId: pid, accountRef: 'acct', text: 'edited', anchoredAt: '100', editedAt: '200', deleted: true, media: [] }],
+      anchors: [
+        { position: [1, 0, 0], accountRef: 'acct', eventCommitment: pid, kind: 'post.create', admission: 'VALID_PENDING_FINALITY', anchoredAt: '100', envelopeHex: env({ kind: 'post.create', text: 'first', media: [] }) },
+        { position: [2, 0, 0], accountRef: 'acct', eventCommitment: '0x' + '02'.repeat(32), kind: 'post.update', admission: 'VALID_PENDING_FINALITY', anchoredAt: '200', envelopeHex: env({ kind: 'post.update', target: getBytes(pid), text: 'edited', media: [] }) },
+        { position: [3, 0, 0], accountRef: 'acct', eventCommitment: '0x' + '03'.repeat(32), kind: 'post.delete', admission: 'VALID_PENDING_FINALITY', anchoredAt: '300', envelopeHex: env({ kind: 'post.delete', target: getBytes(pid) }) }
+      ] })).run();
+  };
+  const { mf, get } = await workerWith(setup);
+  try {
+    const h = await get('/api/names-v4/post-history?id=' + pid);
+    assert.equal(h.status, 200);
+    assert.deepEqual(h.body.versions.map((v) => v.text), ['first', 'edited']);
+    assert.equal(h.body.deleted, true);
+    assert.equal(h.body.deletion.anchoredAt, '300');
+    assert.equal((await get('/api/names-v4/post-history?id=junk')).status, 400);
+    assert.equal((await get('/api/names-v4/post-history?id=0x' + 'cd'.repeat(32))).status, 404);
+  } finally { await mf.dispose(); }
+});

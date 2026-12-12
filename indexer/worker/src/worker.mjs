@@ -8,6 +8,8 @@
 //                      42GRAM / 42Channel before idgram-view)
 //   GET  cards         ?accounts=<accountRef>,… (at most 50, accounts in the snapshot): each CAW NAME's
 //                      card picture from its tokenURI, an inline SVG or PNG (CAWGRAM's icons, 2026-12-12)
+//   GET  post-history  ?id=<postId>: every version of a post's words and its deletion, read back from
+//                      its signed envelopes (src/post-history.mjs; CAWGRAM's archive, 2026-12-12)
 //   GET  idgram-view   one page's part of the snapshot: ?view=home|account|post|search|posts|follows|
 //                      notifications|none|board|topic&limit=…&viewer=… (src/page-views.mjs), with the
 //                      profile and the names. Each Worker instance indexes a published snapshot once.
@@ -32,6 +34,7 @@ import { createNameResolver } from '../../real-post-trial/token-names.mjs';
 import { MEDIA_USAGE_PATH, mediaUsage } from '../../src/media-usage.mjs';
 import { pageSnapshot } from '../../src/page-state.mjs';
 import { indexSnapshot, pageView, readViewQuery } from '../../src/page-views.mjs';
+import { POST_ID, postHistory } from '../../src/post-history.mjs';
 
 globalThis.Buffer ??= Buffer; // token-names.mjs reads base64 tokenURIs with Buffer
 
@@ -186,6 +189,14 @@ export default {
       let cards = {};
       try { cards = await namesOf(profile, rpcUrl).cards(asked.filter((ref) => known.has(ref))); } catch { /* none this time */ }
       return reply(200, { chainId: profile.chainId, cards });
+    }
+    if (request.method === 'GET' && call === 'post-history') {
+      const id = String(url.searchParams.get('id') || '').toLowerCase();
+      if (!POST_ID.test(id)) return reply(400, { error: 'BAD_POST_ID' });
+      const found = await currentIndex(store, profile);
+      if (found.error) return reply(503, { error: found.error });
+      const history = postHistory(found.index, id);
+      return history ? reply(200, { chainId: profile.chainId, ...history }) : reply(404, { error: 'NO_SUCH_POST' });
     }
     if (request.method === 'GET' && call === 'idgram-view') {
       let query;

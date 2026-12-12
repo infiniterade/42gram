@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptCards, cardKey, cardRequests, handle, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
+import { acceptCards, cardKey, cardRequests, handle, historyModel, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
 
 const ref = (n) => 'cawdbp:eip155:421018:0x2c18e5b70723c345e02ab5937f8cf75d54dae556:' + n;
 const pid = (n) => '0x' + String(n).padStart(64, '0');
@@ -37,8 +37,8 @@ function idState() {
 
 test('ID: posts, replies, ReCAWs with their times, counts and names', () => {
   const m = idModel(idState());
-  assert.deepEqual(m.items.map((x) => x.key), ['ID:' + pid(4), 'ID:recaw:350:1:0', 'ID:recaw:300:0:0', 'ID:' + pid(2), 'ID:' + pid(1)]);
-  const [p4, rc2, rc1, p2, p1] = m.items;
+  assert.deepEqual(m.items.map((x) => x.key), ['ID:' + pid(4), 'ID:recaw:360:0:0', 'ID:recaw:350:1:0', 'ID:recaw:300:0:0', 'ID:' + pid(3), 'ID:' + pid(2), 'ID:' + pid(1)]);
+  const [p4, rc3, rc2, rc1, p3, p2, p1] = m.items;
   assert.equal(rc1.time, 1763000300, 'the ReCAW block time from the Indexer');
   assert.equal(rc2.time, 1763000350, 'estimated from the posts around it');
   assert.equal(rc1.target.key, p1.key);
@@ -50,14 +50,20 @@ test('ID: posts, replies, ReCAWs with their times, counts and names', () => {
   assert.equal(handle(p4.author), 'CAW NAME #3@42Chain', 'a name that is not a name is not shown');
   assert.equal(p4.edited, true);
   assert.equal(p4.media, 2);
-  assert.ok(!m.items.some((x) => x.key === 'ID:' + pid(3)), 'deleted posts are not shown');
+  // CAWGRAM shows the record (2026-12-12): a deleted post stays, marked; its words kept for 「表示する」.
+  assert.equal(p3.deleted, true);
+  assert.equal(p3.text, 'post 3');
+  assert.equal(rc3.target.key, p3.key, 'a ReCAW of a deleted post shows it, marked');
+  assert.equal(p1.deleted, false);
+  assert.equal(p4.editedAt, 1763000450);
+  assert.deepEqual(m.search('post 3'), [], 'deleted posts are not searched');
   assert.deepEqual(m.nameInfo('alice'), { chain: 'ID', name: 'alice', id: '1', ref: ref(1), followers: 2, following: 1, posts: 1 });
   assert.equal(m.nameInfo('nobody'), null);
   assert.deepEqual(m.repliesOf(p1.key).map((x) => x.key), [p2.key]);
   assert.deepEqual(m.search('POST 2').map((x) => x.key), [p2.key]);
   assert.deepEqual(m.search('@bob').map((x) => x.key), [p2.key]);
   assert.deepEqual(m.search('42chain').map((x) => x.key), [], 'the chain shown after a name is not searched');
-  assert.deepEqual(m.byAuthor('alice').map((x) => x.key), ['ID:recaw:350:1:0', p1.key]);
+  assert.deepEqual(m.byAuthor('alice').map((x) => x.key), ['ID:recaw:350:1:0', p3.key, p1.key]);
 });
 
 test('ID: an answer that is not the expected 42 network is refused', () => {
@@ -84,7 +90,7 @@ test('ID: the 42 Chain Testnet (2026-12-12), and only 42GRAM\'s posts (not 42Cha
   assert.equal(m.network.label, '42 Chain Testnet');
   assert.equal(m.network.explorer, 'https://testnet-scan.infinitedrive.xyz');
   assert.ok(!m.items.some((x) => [pid(10), pid(11), pid(12)].includes(x.target?.id ?? x.id)), '42Channel stays on 42Channel');
-  assert.equal(m.items.length, 5, 'the same 42GRAM items as before');
+  assert.equal(m.items.length, 7, 'the same 42GRAM items as before');
   assert.deepEqual(m.search('topic'), []);
   assert.equal(m.nameInfo('alice').posts, 1);
 });
@@ -183,4 +189,14 @@ test('icons: which CAW NAME card each author is, the reads for them, and what is
   assert.deepEqual([...acceptCards({ chain: 'ID', values: [ref(1)] }, { cards: { [ref(1)]: svg } }).keys()], ['ID:' + ref(1)]);
   assert.equal(acceptCards({ chain: 'ID', values: [ref(1)] }, null).size, 0);
   assert.equal(acceptCards({ chain: 'ID', values: ['__proto__'] }, JSON.parse('{"cards":{"__proto__":"' + svg + '"}}')).size, 1, 'a key is a key');
+});
+
+test('post history: the versions and the deletion as the Indexer reads them back (2026-12-12)', () => {
+  const tx = '0x' + 'f'.repeat(64);
+  const h = historyModel({ postId: pid(3).toUpperCase().replace('0X', '0x'), deleted: true, deletion: { anchoredAt: '1763000900', txHash: tx },
+    versions: [{ kind: 'post.create', text: 'first', media: 1, anchoredAt: '1763000250', txHash: tx },
+      { kind: 'post.update', text: null, media: 0, anchoredAt: 'x', txHash: 'junk' }] }, pid(3));
+  assert.deepEqual(h, { deleted: true, deletion: { time: 1763000900, tx },
+    versions: [{ kind: 'post.create', text: 'first', media: 1, time: 1763000250, tx }, { kind: 'post.update', text: null, media: 0, time: null, tx: null }] });
+  for (const bad of [null, {}, { postId: pid(4), versions: [{}] }, { postId: pid(3), versions: [] }]) assert.throws(() => historyModel(bad, pid(3)), /HISTORY_INVALID/);
 });

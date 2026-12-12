@@ -36,3 +36,18 @@ a.act { text-decoration: none; }
 .cg-settings .settings-label { font-weight: 600; }
 .cg-settings .settings-select { max-width: 60%; padding: 6px 8px; font: inherit; }
 .cg-settings .settings-note { opacity: 0.75; font-size: 0.9em; line-height: 1.6; margin: 0; }
+
+/* The record (2026-12-12): deleted posts and 編集の記録. */
+.cg-is-deleted .post-head { opacity: 0.75; }
+.cg-deleted { margin: 4px 0; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 10px; }
+.cg-deleted-note { margin: 0 0 4px; color: var(--muted); font-size: calc(13px * var(--text-scale)); }
+.cg-deleted .post-text { margin: 4px 0; }
+.cg-edited { margin-left: 6px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: calc(12px * var(--text-scale)); text-decoration: underline; cursor: pointer; }
+.cg-edited:hover { color: var(--ink); }
+.cg-archive { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--line); }
+.cg-archive-title { margin: 0 0 6px; font-weight: 700; font-size: calc(13px * var(--text-scale)); }
+.cg-versions { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.cg-version-head { margin: 0; color: var(--muted); font-size: calc(12px * var(--text-scale)); }
+.cg-version .post-text { margin: 2px 0 0; }
+.cg-now { color: var(--ink); }
+.cg-note.error { color: #c0392b; }

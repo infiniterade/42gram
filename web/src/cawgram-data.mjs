@@ -83,6 +83,8 @@ function placesOf(posts) {
  * The ID side from idgram-state. Throws when the answer is not the expected network's
  * (another chain, another shape), so nothing unchecked reaches the screen. Only 42GRAM's
  * timeline is shown: posts in a space (42Channel's topics and comments) are left out.
+ * CAWGRAM shows the CAWDBP record (2026-12-12): a post deleted on 42GRAM stays, marked
+ * deleted (its words shown only when asked); counts and search take live posts only.
  */
 export function idModel(state, { chainId = 421018 } = {}) {
   const network = idNetwork(chainId);
@@ -99,13 +101,14 @@ export function idModel(state, { chainId = 421018 } = {}) {
   const social = summarizeSocial(snap);
   const valid = snap.posts.filter((p) => p && typeof p.postId === 'string');
   const places = placesOf(valid);
-  const live = valid.filter((p) => !p.deleted && !places.get(lower(p.postId)));
-  const byId = new Map(live.map((p) => [lower(p.postId), p]));
+  const shown = valid.filter((p) => !places.get(lower(p.postId)));
+  const live = shown.filter((p) => !p.deleted);
+  const byId = new Map(shown.map((p) => [lower(p.postId), p]));
   const replies = new Map();
   for (const p of live) if (p.replyTo && byId.has(lower(p.replyTo))) replies.set(lower(p.replyTo), (replies.get(lower(p.replyTo)) || 0) + 1);
   const seqOf = (pos) => (Array.isArray(pos) ? pos[0] * 1e6 + pos[1] * 1000 + Math.min(999, pos[2]) : 0);
   // Block -> time, from the posts (each carries its block's time), for a ReCAW without its own.
-  const marks = live.map((p) => [Number(p.blockNumber), Number(p.anchoredAt)]).filter(([b, t]) => b > 0 && isTime(t)).sort((x, y) => x[0] - y[0]);
+  const marks = shown.map((p) => [Number(p.blockNumber), Number(p.anchoredAt)]).filter(([b, t]) => b > 0 && isTime(t)).sort((x, y) => x[0] - y[0]);
   const estimate = (block) => {
     if (!marks.length) return null;
     let lo = marks[0], hi = marks.at(-1);
@@ -121,10 +124,11 @@ export function idModel(state, { chainId = 421018 } = {}) {
       seq: seqOf(anchor?.position), author: author(p.accountRef), text: String(p.text ?? ''),
       parentKey: p.replyTo ? 'ID:' + lower(p.replyTo) : null,
       counts: { likes: social.likes(id), recaws: social.recaws(id), replies: replies.get(id) || 0 },
-      tx: anchor?.txHash || null, media: Array.isArray(p.media) ? p.media.length : 0, edited: Boolean(p.editedAt)
+      tx: anchor?.txHash || null, media: Array.isArray(p.media) ? p.media.length : 0, edited: Boolean(p.editedAt),
+      editedAt: isTime(Number(p.editedAt)) ? Number(p.editedAt) : null, deleted: Boolean(p.deleted)
     };
   };
-  const posts = live.map(postItem).filter((x) => isTime(x.time));
+  const posts = shown.map(postItem).filter((x) => isTime(x.time));
   const postByKey = new Map(posts.map((x) => [x.key, x]));
   const times = state.blockTimes && typeof state.blockTimes === 'object' ? state.blockTimes : {};
   const recaws = [];
@@ -146,13 +150,14 @@ export function idModel(state, { chainId = 421018 } = {}) {
       const ref = refByName.get(name);
       if (!ref) return null;
       return { chain: 'ID', name, id: tokenOf(ref), ref, followers: social.followerCount(ref), following: social.followingCount(ref),
-        posts: posts.filter((x) => x.author.ref === ref).length };
+        posts: posts.filter((x) => x.author.ref === ref && !x.deleted).length };
     },
     byAuthor: (name) => sortItems([...posts, ...recaws].filter((x) => x.author.name === name)),
     search(query) {
       const terms = searchTerms(query);
       // The name only, not the chain after it: a search for "2" must not find every "@…@42Chain".
-      return sortItems(posts.filter((x) => matchesSearch(terms, x.text, x.author?.name ? '@' + x.author.name : '')));
+      // Deleted posts are not searched: their words are shown only on the post, when asked.
+      return sortItems(posts.filter((x) => !x.deleted && matchesSearch(terms, x.text, x.author?.name ? '@' + x.author.name : '')));
     },
     asOfBlock: Number(snap.asOfBlockNumber) || null,
     network
@@ -198,6 +203,27 @@ export function acceptCards(request, body) {
     if (typeof image === 'string' && image.length <= MAX_CARD_IMAGE && CARD_IMAGE.test(image)) out.set(request.chain + ':' + value, image);
   }
   return out;
+}
+
+/**
+ * The 42 Indexer's post-history answer (the versions of a post's words and its deletion,
+ * read back from the chain): { deleted, deletion: { time, tx } | null, versions: [{ kind,
+ * text (null: not readable), media, time, tx }] }, oldest first. Throws when it is not one.
+ */
+export function historyModel(body, postId) {
+  if (!body || typeof body !== 'object' || lower(body.postId) !== lower(postId) || !Array.isArray(body.versions) || !body.versions.length) {
+    throw new Error('HISTORY_INVALID');
+  }
+  const tx = (v) => (/^0x[0-9a-fA-F]{64}$/.test(v || '') ? v : null);
+  const time = (v) => (isTime(Number(v)) ? Number(v) : null);
+  const versions = body.versions.slice(0, 100).map((v) => ({
+    kind: v?.kind === 'post.update' ? 'post.update' : 'post.create',
+    text: typeof v?.text === 'string' ? v.text : null,
+    media: Number.isSafeInteger(v?.media) && v.media > 0 ? v.media : 0,
+    time: time(v?.anchoredAt), tx: tx(v?.txHash)
+  }));
+  const deletion = body.deletion && typeof body.deletion === 'object' ? { time: time(body.deletion.anchoredAt), tx: tx(body.deletion.txHash) } : null;
+  return { deleted: Boolean(body.deleted), deletion, versions };
 }
 
 /** Newest first; in the same second ID before QL1, then by the order on the chain. */

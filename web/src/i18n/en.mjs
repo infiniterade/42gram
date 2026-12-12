@@ -1378,5 +1378,18 @@ export default {
   "QL1 の 2026 年 2 月ごろまでのいいねは、どの投稿へのものか記録されていないため、数に入りません（チェーン上の数え方と同じです）。": "Likes on QL1 until about February 2026 do not record which post they are for, so they are not counted (as the chain counts them).",
   "CAWGRAM ホーム": "CAWGRAM home",
   "読み込み直す": "Reload",
-  "チェーンの絞り込み": "Filter by chain"
+  "チェーンの絞り込み": "Filter by chain",
+  "編集の記録": "Edit history",
+  "編集の記録を読み込めませんでした。": "Could not read the edit history.",
+  "最初の投稿": "First post",
+  "編集 {n}": "Edit {n}",
+  "（いまの内容）": "(current)",
+  "（この版の内容は読み出せませんでした）": "(the words of this version could not be read)",
+  "この投稿は削除されました。": "This post was deleted.",
+  "内容を表示": "Show it",
+  "削除された投稿です。CAWDBP の記録に残っている内容を表示しています。": "A deleted post. Its words as kept in the CAWDBP record.",
+  "削除：": "Deleted:",
+  "隠す": "Hide",
+  "編集済み": "Edited",
+  "編集の記録を見る": "See the edit history"
 };

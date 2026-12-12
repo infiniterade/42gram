@@ -19,7 +19,7 @@ import { makeCardOpenable } from './conversation.mjs';
 import { LANGUAGES, PREFERENCES_KEY, T, captureStaticText, language, locale } from './i18n/index.mjs';
 import { TIME_ZONES, createPreferences, formatFullTime } from './preferences.mjs';
 import { createPostTranslation } from './post-translation.mjs';
-import { EXPLORERS, acceptCards, cardKey, cardRequests, handle, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
+import { EXPLORERS, acceptCards, cardKey, cardRequests, handle, historyModel, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
 
 const root = document.documentElement;
 // The words written in the page's HTML, in the chosen 表示言語 (i18n/index.mjs), before anything is drawn.
@@ -63,6 +63,8 @@ const PAGE = 30;
 // the QL1 reader's cards), next to where each reads its records.
 const CARDS = { ID: new URL('cards', ID_STATE).href, QL1: QL1 + 'cards' };
 const CARD_PARAM = { ID: 'accounts', QL1: 'ids' };
+// A post's versions and its deletion, as the chain keeps them (the 42 Indexer's post-history).
+const HISTORY = new URL('post-history', ID_STATE).href;
 
 // 設定 (preferences.mjs): read fresh each time, so a change made by the translation part (or in
 // another tab) is never written back over.
@@ -78,6 +80,10 @@ const translation = createPostTranslation({ bergamotUrl: root.dataset.bergamot |
 const state = {
   id: null, idError: null,
   cards: new Map(), // card key -> picture, or null (asked: none to show)
+  // CAWGRAM shows the CAWDBP record (2026-12-12): deleted posts' words when asked, edits as an archive.
+  histories: new Map(), // post id -> { status: 'busy' | 'done' | 'failed', data }
+  revealed: new Set(),  // keys of deleted posts whose words are shown
+  archives: new Set(),  // keys of posts whose 編集の記録 is open
   ql1: { items: [], next: null, done: false, error: null, status: null },
   route: { view: 'home', tab: 'all' },
   token: 0
@@ -204,6 +210,107 @@ function textWithLinks(text) {
   for (const part of linkParts(text)) p.append(part.url ? link(part.url, 'post-link', part.url, true) : document.createTextNode(part.text));
   return p;
 }
+// ---------- the record: deleted posts and earlier versions (42 side; QL1 posts are never edited or deleted) ----------
+/** Reads a post's history once; draws the boxes waiting for it again when it arrives. */
+function wantHistory(id) {
+  if (state.histories.has(id)) return state.histories.get(id);
+  const entry = { status: 'busy', data: null };
+  state.histories.set(id, entry);
+  getJson(HISTORY + '?' + new URLSearchParams({ id }))
+    .then((body) => { entry.data = historyModel(body, id); entry.status = 'done'; })
+    .catch(() => { entry.status = 'failed'; }) // kept: asked again only when the reader opens it again
+    .finally(() => {
+      for (const node of document.querySelectorAll('[data-history]')) if (node.dataset.history === id && node.redraw) node.replaceWith(node.redraw());
+    });
+  return entry;
+}
+function timeNode(seconds) {
+  const node = el('span', 'cg-when', seconds ? timeOf(seconds) : '—');
+  if (seconds) node.title = formatFullTime(seconds, { language: language(), timeZone });
+  return node;
+}
+function recordLink(tx) {
+  const a = link(ID_NET.explorer + '/tx/' + tx, 'cg-record-link', T('記録'), true);
+  a.title = T('チェーンの記録を開く');
+  return a;
+}
+/** 編集の記録: every version of the words, oldest first (the last is what is shown now). */
+function archiveBox(post) {
+  const draw = () => {
+    const box = el('div', 'cg-archive');
+    box.dataset.history = post.id;
+    box.redraw = draw;
+    box.append(el('p', 'cg-archive-title', T('編集の記録')));
+    const entry = wantHistory(post.id);
+    if (entry.status === 'busy') { box.append(el('p', 'cg-note', T('記録を読み込んでいます…'))); return box; }
+    if (entry.status !== 'done') { box.append(el('p', 'cg-note error', T('編集の記録を読み込めませんでした。'))); return box; }
+    const list = el('ol', 'cg-versions');
+    entry.data.versions.forEach((v, i) => {
+      const item = el('li', 'cg-version');
+      const head = el('p', 'cg-version-head');
+      head.append(el('b', '', i === 0 ? T('最初の投稿') : T('編集 {n}', { n: i })), ' · ', timeNode(v.time));
+      if (i === entry.data.versions.length - 1 && !entry.data.deleted) head.append(' ', el('span', 'cg-now', T('（いまの内容）')));
+      if (v.tx) head.append(' · ', recordLink(v.tx));
+      item.append(head);
+      item.append(v.text === null ? el('p', 'cg-note', T('（この版の内容は読み出せませんでした）')) : textWithLinks(v.text));
+      if (v.media) item.append(el('p', 'cg-note', T('画像 {n} 枚（この画面では表示しません）', { n: v.media })));
+      list.append(item);
+    });
+    box.append(list);
+    return box;
+  };
+  return draw();
+}
+/** A deleted post: said so; its words (the last version) when 「内容を表示」 is pressed. */
+function deletedBox(post, main) {
+  const box = el('div', 'cg-deleted');
+  if (!state.revealed.has(post.key)) {
+    box.append(el('span', 'cg-deleted-note', T('この投稿は削除されました。')), ' ');
+    const show = el('button', 'post-tr-button', T('内容を表示'));
+    show.type = 'button';
+    show.addEventListener('click', () => {
+      if (state.histories.get(post.id)?.status === 'failed') state.histories.delete(post.id);
+      state.revealed.add(post.key);
+      box.replaceWith(deletedBox(post, main));
+    });
+    box.append(show);
+    return box;
+  }
+  const note = () => {
+    const line = el('p', 'cg-deleted-note');
+    line.dataset.history = post.id;
+    line.redraw = note;
+    const entry = wantHistory(post.id);
+    const d = entry.status === 'done' ? entry.data.deletion : null;
+    line.append(T('削除された投稿です。CAWDBP の記録に残っている内容を表示しています。'));
+    if (d?.time) line.append(' ', T('削除：'), timeNode(d.time));
+    if (d?.tx) line.append(' · ', recordLink(d.tx));
+    return line;
+  };
+  box.append(note(), textWithLinks(post.text));
+  const hide = el('button', 'post-tr-button', T('隠す'));
+  hide.type = 'button';
+  hide.addEventListener('click', () => { state.revealed.delete(post.key); box.replaceWith(deletedBox(post, main)); });
+  box.append(hide);
+  return box;
+}
+function editedButton(post, main) {
+  const button = el('button', 'cg-edited', T('編集済み'));
+  button.type = 'button';
+  button.title = T('編集の記録を見る');
+  button.setAttribute('aria-expanded', String(state.archives.has(post.key)));
+  button.addEventListener('click', () => {
+    const open = !state.archives.has(post.key);
+    if (open) state.archives.add(post.key); else state.archives.delete(post.key);
+    if (open && state.histories.get(post.id)?.status === 'failed') state.histories.delete(post.id);
+    button.setAttribute('aria-expanded', String(open));
+    const old = main.querySelector(':scope > .cg-archive');
+    if (old) old.remove();
+    if (open) main.querySelector(':scope > .post-actions')?.before(archiveBox(post));
+  });
+  return button;
+}
+
 function count(name, label, n) {
   const span = el('span', 'act cg-count');
   span.append(icon(name), el('span', 'label', label));
@@ -232,9 +339,12 @@ function card(item, { focus = false } = {}) {
   const head = el('div', 'post-head');
   const href = nameHref(post.author);
   head.append(href ? link(href, 'post-name', handle(post.author)) : el('span', 'post-name', handle(post.author)), badge(post.chain));
-  const time = el('span', 'post-time', timeOf(post.time) + (post.edited ? T('（編集済み）') : ''));
+  const time = el('span', 'post-time', timeOf(post.time));
   time.title = T('チェーンに記録された日時：{time}', { time: formatFullTime(post.time, { language: language(), timeZone }) });
   head.append(time);
+  // 編集済み: the earlier versions on a click (42 side); a QL1 post is never edited.
+  if (post.edited && post.chain === 'ID') head.append(editedButton(post, main));
+  else if (post.edited) time.append(T('（編集済み）'));
   main.append(head);
   if (post.parentKey) {
     const ref = el('p', 'reply-ref');
@@ -244,9 +354,15 @@ function card(item, { focus = false } = {}) {
     main.append(el('p', 'reply-ref', post.kind === 'quote' ? T('引用（元の投稿は見つかりません）') : T('返信（元の投稿は見つかりません）')));
   }
   // The words, with 「翻訳する」 under them when they are in another language than 翻訳する言語.
-  let words;
-  try { words = translation.block(post.key, post.text, textWithLinks); } catch { words = textWithLinks(post.text); }
-  main.append(words);
+  // A deleted post (42GRAM): said so, and its words only when asked.
+  if (post.deleted) {
+    article.classList.add('cg-is-deleted');
+    main.append(deletedBox(post, main));
+  } else {
+    let words;
+    try { words = translation.block(post.key, post.text, textWithLinks); } catch { words = textWithLinks(post.text); }
+    main.append(words);
+  }
   if (post.media) main.append(el('p', 'cg-note', T('画像 {n} 枚（この画面では表示しません）', { n: post.media })));
   const actions = el('div', 'post-actions');
   actions.append(count('reply', T('返信'), post.counts.replies), count('like', T('いいね'), post.counts.likes), count('recaw', 'ReCAW', post.counts.recaws));
@@ -256,6 +372,7 @@ function card(item, { focus = false } = {}) {
     actions.append(rec);
   }
   main.append(actions);
+  if (state.archives.has(post.key) && post.edited && post.chain === 'ID') actions.before(archiveBox(post));
   article.append(main);
   return article;
 }
