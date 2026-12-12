@@ -30,9 +30,12 @@ crons = ["* * * * *"]
 [vars]
 RPC_URL = "https://evm-rpc-testnet.infinitedrive.xyz"
 # Pages that may ask for a sync or a chain read: the testnet site only.
-# (No READ_ORIGINS: CAWGRAM never shows testnet posts.)
 # Also the testnet page served on the owner's PC (web/scripts/serve-site.mjs, port 8798).
 ALLOWED_ORIGINS = "https://42g-testnet.pages.dev,http://127.0.0.1:8798"
+# CAWGRAM shows the testnet's 42GRAM until production (2026-12-12, docs/CAWGRAM.md):
+# it may read (GET) only, never sync or chain. The profile below is unchanged, so this
+# deployment keeps the Indexer's D1 as it is.
+READ_ORIGINS = "https://cawgram.pages.dev"
 CRON_SECONDS = "45"
 
 # The testnet anchor page's indexerProfile (RC3, bound-v3 on 421018001, the testnet's testCAW; placed 2026-12-07,

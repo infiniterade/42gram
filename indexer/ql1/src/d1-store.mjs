@@ -27,6 +27,8 @@ export const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS ql1_actions_parent ON ql1_actions (parent_seq)',
   'CREATE TABLE IF NOT EXISTS ql1_names (id INTEGER PRIMARY KEY, name TEXT, at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS ql1_names_name ON ql1_names (name)',
+  // Each name's card picture, read once when the screen first asks (it never changes; image NULL: no usable picture).
+  'CREATE TABLE IF NOT EXISTS ql1_cards (id INTEGER PRIMARY KEY, image TEXT, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS ql1_locks (name TEXT PRIMARY KEY, holder TEXT NOT NULL, until INTEGER NOT NULL)'
 ];
 const COLUMNS = ['seq', 'tx', 'block', 'time', 'type', 'sender_id', 'receiver_id', 'caw_id', 'text', 'parent', 'ref_kind', 'norm', 'signed_at', 'sender'];
@@ -104,6 +106,19 @@ export function ql1Store(db) {
         for (const r of await all(`SELECT id FROM ql1_names WHERE id IN (${part.map(() => '?').join(',')})`, ...part)) out.add(r.id);
       }
       return out;
+    },
+    /** The kept card pictures of these ids: Map id -> image (or null); ids not read yet are missing. */
+    async storedCards(ids) {
+      const out = new Map();
+      for (let i = 0; i < ids.length; i += 90) {
+        const part = ids.slice(i, i + 90);
+        for (const r of await all(`SELECT id, image FROM ql1_cards WHERE id IN (${part.map(() => '?').join(',')})`, ...part)) out.set(r.id, r.image);
+      }
+      return out;
+    },
+    /** Keeps card pictures read from the chain: [[id, image or null]]. */
+    async saveCards(entries, at) {
+      if (entries.length) await db.batch(insertMany(db, 'INSERT OR REPLACE INTO ql1_cards (id, image, at)', 3, entries.map(([id, image]) => [id, image, at])));
     },
     /** One atomic write: the rows, the names, and the new cursor (D1 runs a batch as one transaction). */
     async save({ rows, names, cursor, head, rejected, unreadable, at }) {

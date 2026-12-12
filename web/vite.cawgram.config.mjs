@@ -4,8 +4,10 @@ import { copyFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // CAWGRAM for https://cawgram.pages.dev (its own Pages project): cawgram.html,
-// read only. It reads from the IDGRAM Indexer and CAWGRAM's QL1 reader, both
+// read only. It reads from a 42GRAM Indexer and CAWGRAM's QL1 reader, both
 // Cloudflare Workers, named in the page's HTML. Output: dist-cawgram/ (index.html).
+// Until production the 42 side is the 42 Chain Testnet's Indexer (2026-12-12; its
+// wrangler.testnet.toml lets https://cawgram.pages.dev read, GET only).
 //
 // CAWGRAM_LOCAL=<id-state-url>,<ql1-base-url> builds a rehearsal copy that reads
 // from Workers on this PC instead (never published).
@@ -16,9 +18,10 @@ import { resolve } from 'node:path';
 // at <its base URL>/api/names-v4/idgram-state. Until that Worker is deployed
 // on production day there is no such URL, so the production build refuses
 // to run (scripts/build-cawgram-production.mjs) and the published CAWGRAM
-// keeps reading the trial state below. No address is written here.
+// keeps reading the testnet below. No address is written here.
 const PROD = {
-  idState: 'https://idgram-indexer.infiniterade42.workers.dev/api/names-v4/idgram-state',
+  idState: 'https://idgram-indexer-testnet.infiniterade42.workers.dev/api/names-v4/idgram-state',
+  idChain: '421018001',
   ql1: 'https://cawgram-ql1.infiniterade42.workers.dev/api/ql1/'
 };
 const local = process.env.CAWGRAM_LOCAL ? process.env.CAWGRAM_LOCAL.split(',') : null;
@@ -26,7 +29,9 @@ const production = process.env.CAWGRAM_ID_STATE || null;
 if (production && (!/^https:\/\/\S+$/.test(production) || production.includes('__PRODUCTION_'))) {
   throw new Error('CAWGRAM_ID_STATE must be the real production idgram-state URL (no placeholders)');
 }
-const use = local ? { idState: local[0], ql1: local[1] } : production ? { idState: production, ql1: PROD.ql1 } : PROD;
+// A local rehearsal reads its PC Workers with the testnet's chain id unless CAWGRAM_ID_CHAIN says otherwise.
+const use = local ? { idState: local[0], idChain: process.env.CAWGRAM_ID_CHAIN || PROD.idChain, ql1: local[1] }
+  : production ? { idState: production, idChain: '421018', ql1: PROD.ql1 } : PROD;
 const OUT = resolve(local ? 'dist-cawgram-local' : 'dist-cawgram');
 const origin = (url) => new URL(url).origin;
 
@@ -40,12 +45,15 @@ const cawgramPage = {
     order: 'pre',
     handler(html) {
       html = replaceOnce(html, 'data-id-state="' + PROD.idState + '"', 'data-id-state="' + use.idState + '"');
+      html = replaceOnce(html, 'data-id-chain="' + PROD.idChain + '"', 'data-id-chain="' + use.idChain + '"');
       return replaceOnce(html, 'data-ql1="' + PROD.ql1 + '"', 'data-ql1="' + use.ql1 + '"');
     }
   },
   closeBundle() {
     renameSync(resolve(OUT, 'cawgram.html'), resolve(OUT, 'index.html'));
-    copyFileSync(resolve('public/favicon.svg'), resolve(OUT, 'favicon.svg'));
+    // CAWGRAM's own favicon: the round CAW logo (the CAW community's, not under this repository's
+    // licenses: NOTICE), 2026-12-12. 42GRAM and 42Channel keep the 42 one.
+    copyFileSync(resolve('public/cawgram-favicon.png'), resolve(OUT, 'favicon.png'));
     // Cloudflare Pages headers: the page talks only to itself and the two readers.
     writeFileSync(resolve(OUT, '_headers'), ['/*',
       "  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // CAWGRAM: the ID and QL1 CAW posts on one timeline. Read only.
-// Where it reads from is fixed in the page's HTML (data-id-state, data-ql1).
+// Where it reads from is fixed in the page's HTML (data-id-state, data-id-chain, data-ql1):
+// the ID side is the 42 Chain Testnet's 42GRAM until production (2026-12-12).
 //   #/                 home (#/?tab=ID, #/?tab=QL1)
 //   #/search?q=<text>  search both
 //   #/post/QL1/<seq>   a QL1 post and its replies
@@ -12,18 +13,31 @@ import './theme.mjs';
 import { decorateNav } from './shell.mjs';
 import { icon } from './icons.mjs';
 import { makeCardOpenable } from './conversation.mjs';
-import { CHAIN_DISPLAY, EXPLORERS, handle, idModel, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
+import { EXPLORERS, acceptCards, cardKey, cardRequests, handle, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
 
 const root = document.documentElement;
 const ID_STATE = root.dataset.idState;
+const ID_NET = idNetwork(root.dataset.idChain);
+// The words in the HTML that name the 42 side follow the network the page was built for.
+for (const node of document.querySelectorAll('[data-id-label]')) node.textContent = ID_NET.label;
+for (const node of document.querySelectorAll('[data-id-tab]')) node.textContent = ID_NET.tab;
+for (const node of document.querySelectorAll('a[data-id-site]')) node.href = ID_NET.site;
+for (const node of document.querySelectorAll('[data-testnet-only]')) node.hidden = !ID_NET.testnet;
+document.title = 'CAWGRAM｜42GRAM（' + ID_NET.label + '）と QL1 の CAW を見る';
 const QL1 = root.dataset.ql1;
 const $ = (id) => document.getElementById(id);
 const feed = $('feed');
 const moreBtn = $('more-btn');
 const PAGE = 30;
 
+// Each name's CAW NAME NFT picture comes from the reader of its chain (the 42 Indexer's cards,
+// the QL1 reader's cards), next to where each reads its records.
+const CARDS = { ID: new URL('cards', ID_STATE).href, QL1: QL1 + 'cards' };
+const CARD_PARAM = { ID: 'accounts', QL1: 'ids' };
+
 const state = {
   id: null, idError: null,
+  cards: new Map(), // card key -> picture, or null (asked: none to show)
   ql1: { items: [], next: null, done: false, error: null, status: null },
   route: { view: 'home', tab: 'all' },
   token: 0
@@ -57,8 +71,8 @@ const ql1 = (path) => getJson(QL1 + path);
 
 // ---------- loading ----------
 async function loadId() {
-  try { state.id = idModel(await getJson(ID_STATE)); state.idError = null; }
-  catch { state.idError = 'ID の記録を読み込めませんでした。'; }
+  try { state.id = idModel(await getJson(ID_STATE), { chainId: ID_NET.chainId }); state.idError = null; }
+  catch { state.idError = ID_NET.label + ' の記録を読み込めませんでした。'; }
 }
 async function loadQl1Status() {
   try { state.ql1.status = await ql1('status'); } catch { state.ql1.status = null; }
@@ -78,9 +92,65 @@ async function loadQl1Page(reset = false) {
 }
 
 // ---------- drawing ----------
+// ---------- icons (the CAW NAME NFT's picture; the first letter until it is read, or when there is none) ----------
+function letterTile(author, cls = 'tile') {
+  return el('div', cls + ' tone-' + (author?.chain === 'QL1' ? 'blue' : 'green'), (author?.name || '?').slice(0, 1).toUpperCase());
+}
+function setPicture(box, image, author) {
+  const img = document.createElement('img');
+  img.src = image;
+  img.alt = '';
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
+  img.addEventListener('error', () => { // a picture the browser cannot draw: the letter again
+    box.classList.remove('tile-img');
+    box.removeAttribute('title');
+    box.replaceChildren((author?.name || '?').slice(0, 1).toUpperCase());
+  });
+  box.classList.add('tile-img');
+  box.title = (author?.chain === 'QL1' ? 'CawName' : 'CAW NAME') + ' の NFT の絵';
+  box.replaceChildren(img);
+}
+function iconBox(author, cls = 'tile') {
+  const box = letterTile(author, cls);
+  const key = cardKey(author);
+  if (!key) return box;
+  box.dataset.card = key;
+  const image = state.cards.get(key);
+  if (image) setPicture(box, image, author);
+  else if (image === undefined) wantCards();
+  box.cardAuthor = author;
+  return box;
+}
+let cardsQueued = false;
+/** Reads the pictures of the icons now on screen that have not been asked for (once each). */
+function wantCards() {
+  if (cardsQueued) return;
+  cardsQueued = true;
+  queueMicrotask(async () => {
+    cardsQueued = false;
+    const keys = [...document.querySelectorAll('[data-card]')].map((n) => n.dataset.card).filter((k) => !state.cards.has(k));
+    if (!keys.length) return;
+    for (const k of keys) state.cards.set(k, null);
+    await Promise.all(cardRequests(keys).map(async (request) => {
+      let found = new Map();
+      try {
+        found = acceptCards(request, await getJson(CARDS[request.chain] + '?' + new URLSearchParams({ [CARD_PARAM[request.chain]]: request.values.join(',') })));
+      } catch { // not now: asked again on the next drawing
+        for (const v of request.values) state.cards.delete(request.chain + ':' + v);
+        return;
+      }
+      for (const [key, image] of found) {
+        state.cards.set(key, image);
+        for (const box of document.querySelectorAll('[data-card]')) {
+          if (box.dataset.card === key && !box.classList.contains('tile-img')) setPicture(box, image, box.cardAuthor);
+        }
+      }
+    }));
+  });
+}
 function tile(author) {
-  const letter = (author?.name || '?').slice(0, 1).toUpperCase();
-  const box = el('div', 'tile tone-' + (author?.chain === 'QL1' ? 'blue' : 'green'), letter);
+  const box = iconBox(author);
   const href = nameHref(author);
   if (!href) return box;
   const a = link(href, 'tile-link');
@@ -102,8 +172,8 @@ function count(name, label, n) {
   return span;
 }
 function badge(chain) {
-  const b = el('span', 'cg-chain cg-chain-' + chain.toLowerCase(), CHAIN_DISPLAY[chain] ?? chain);
-  b.title = chain === 'ID' ? '42 Chainの投稿' : 'QL1 の投稿';
+  const b = el('span', 'cg-chain cg-chain-' + chain.toLowerCase(), chain === 'ID' ? ID_NET.badge : chain);
+  b.title = chain === 'ID' ? ID_NET.label + ' の投稿' : 'QL1 の投稿';
   return b;
 }
 function card(item, { focus = false } = {}) {
@@ -138,7 +208,7 @@ function card(item, { focus = false } = {}) {
   const actions = el('div', 'post-actions');
   actions.append(count('reply', '返信', post.counts.replies), count('like', 'いいね', post.counts.likes), count('recaw', 'ReCAW', post.counts.recaws));
   if (post.tx) {
-    const rec = link(EXPLORERS[post.chain] + '/tx/' + post.tx, 'act act-text act-quiet', '記録', true);
+    const rec = link((post.chain === 'ID' ? ID_NET.explorer : EXPLORERS[post.chain]) + '/tx/' + post.tx, 'act act-text act-quiet', '記録', true);
     rec.title = 'チェーンの記録を開く';
     actions.append(rec);
   }
@@ -153,7 +223,7 @@ function showItems(items, emptyText) {
 function sourcesLine(extra = '') {
   const parts = [];
   if (state.idError) parts.push(state.idError);
-  else if (state.id) parts.push('42：ブロック #' + (state.id.asOfBlock ?? '—').toLocaleString('ja-JP') + ' まで');
+  else if (state.id) parts.push(ID_NET.label + '：ブロック #' + (state.id.asOfBlock ?? '—').toLocaleString('ja-JP') + ' まで');
   if (state.ql1.error) parts.push(state.ql1.error);
   const s = state.ql1.status;
   if (s && s.cursor) {
@@ -237,10 +307,10 @@ async function renderName(name, chain) {
     return;
   }
   const head = el('div', 'profile-top');
-  head.append(el('div', 'tile tile-large tone-' + (chain === 'QL1' ? 'blue' : 'green'), name.slice(0, 1).toUpperCase()));
+  head.append(iconBox({ chain, name, id: info.id, ref: info.ref }, 'tile tile-large'));
   const who = el('div');
   who.append(el('h2', 'profile-name', handle({ chain, name })),
-    el('p', 'muted', (chain === 'ID' ? 'CAW NAME' : 'CawName') + ' #' + info.id + '　' + (chain === 'ID' ? '42 Chain' : 'QL1')));
+    el('p', 'muted', (chain === 'ID' ? 'CAW NAME' : 'CawName') + ' #' + info.id + '　' + (chain === 'ID' ? ID_NET.label : 'QL1')));
   head.append(who);
   const stats = el('p', 'follow-summary');
   stats.append(el('span', 'follow-count'), el('span', 'follow-count'), el('span', 'follow-count'));
@@ -257,7 +327,7 @@ async function renderSearch(query) {
   moreBtn.hidden = true;
   $('view-top').replaceChildren();
   $('search-input').value = query;
-  if (!query.trim()) { feed.replaceChildren(el('p', 'empty', '本文や CAW NAME を入れて探せます。\n42Chain と QL1 の両方から探します。')); sourcesLine(); return; }
+  if (!query.trim()) { feed.replaceChildren(el('p', 'empty', '本文や CAW NAME を入れて探せます。\n' + ID_NET.label + ' と QL1 の両方から探します。')); sourcesLine(); return; }
   const fromId = state.id ? state.id.search(query) : [];
   let fromQl1 = [];
   try { fromQl1 = ql1Items((await ql1('search?' + new URLSearchParams({ q: query, limit: '50' }))).items); } catch { /* shown in the line below */ }

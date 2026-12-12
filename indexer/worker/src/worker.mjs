@@ -6,6 +6,8 @@
 //   GET  idgram-state  the snapshot for the pages (without the fields they never read: src/page-state.mjs),
 //                      the profile, the names (tokenURI) and the ReCAWs' block times (CAWGRAM, and
 //                      42GRAM / 42Channel before idgram-view)
+//   GET  cards         ?accounts=<accountRef>,… (at most 50, accounts in the snapshot): each CAW NAME's
+//                      card picture from its tokenURI, an inline SVG or PNG (CAWGRAM's icons, 2026-12-12)
 //   GET  idgram-view   one page's part of the snapshot: ?view=home|account|post|search|posts|follows|
 //                      notifications|none|board|topic&limit=…&viewer=… (src/page-views.mjs), with the
 //                      profile and the names. Each Worker instance indexes a published snapshot once.
@@ -36,6 +38,7 @@ globalThis.Buffer ??= Buffer; // token-names.mjs reads base64 tokenURIs with Buf
 const BASE = '/api/names-v4/';
 const TRANSIENT = new Set(['SOURCE_UNAVAILABLE']); // sync errors that do not stop the snapshot
 const MAX_BODY = 65536;
+const MAX_CARDS = 50;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const list = (value) => String(value || '').split(',').map((x) => x.trim()).filter(Boolean);
 // Kept while this Worker instance lives (Cloudflare starts and stops them as it likes; nothing
@@ -172,6 +175,17 @@ export default {
       return reply(200, { mode: 'MAINNET_READ_ONLY',
         profile: { chainId: profile.chainId, anchorAddress: profile.anchorAddress, nftContract: profile.collections[0].address },
         snapshot: pageSnapshot(snapshot), names, blockTimes });
+    }
+    if (request.method === 'GET' && call === 'cards') {
+      const asked = [...new Set(String(url.searchParams.get('accounts') || '').split(',').map((x) => x.trim()).filter(Boolean))];
+      if (!asked.length || asked.length > MAX_CARDS) return reply(400, { error: 'BAD_ACCOUNTS' });
+      const found = await currentIndex(store, profile);
+      if (found.error) return reply(503, { error: found.error });
+      // Only accounts the snapshot knows: nobody can make this Worker read any token they like.
+      const known = new Set((found.index.snapshot.transfers || []).map((t) => t?.accountRef));
+      let cards = {};
+      try { cards = await namesOf(profile, rpcUrl).cards(asked.filter((ref) => known.has(ref))); } catch { /* none this time */ }
+      return reply(200, { chainId: profile.chainId, cards });
     }
     if (request.method === 'GET' && call === 'idgram-view') {
       let query;

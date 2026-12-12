@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // CAWGRAM: what the screen shows, worked out from the two readers.
-//   ID  — the IDGRAM Indexer's idgram-state (Anchor V4 on Infinite Drive)
+//   ID  — a 42GRAM Indexer's idgram-state: the 42 Chain Testnet now (421018001), the
+//         42 Chain itself (421018) from production day. Which one is set in the page's
+//         HTML (data-id-chain); 42Channel's posts (a CAWDBP space) are left out.
 //   QL1 — CAWGRAM's QL1 reader (indexer/ql1/worker): /api/ql1/feed and friends
 // Both become the same item shape, so one timeline can hold both:
 //   { chain: 'ID' | 'QL1', key, kind: 'post' | 'reply' | 'quote' | 'recaw', time (unix seconds),
@@ -11,6 +13,23 @@ import { summarizeSocial } from './social.mjs';
 import { matchesSearch, searchTerms } from './search.mjs';
 
 export const EXPLORERS = Object.freeze({ ID: 'https://scan.infinitedrive.xyz', QL1: 'https://scan.qom.network' });
+/**
+ * The 42 networks the ID side may read (2026-12-12: the testnet's 42GRAM is shown until
+ * production). label: what the screen calls it; tab: the home tab and the network chip;
+ * badge: the chip on each card; explorer: 記録; site: where to write (42GRAM).
+ */
+export const ID_NETWORKS = Object.freeze({
+  421018: Object.freeze({ chainId: 421018, testnet: false, label: '42 Chain', tab: '42', badge: '42Chain',
+    explorer: 'https://scan.infinitedrive.xyz', site: 'https://42g.pages.dev/' }),
+  421018001: Object.freeze({ chainId: 421018001, testnet: true, label: '42 Chain Testnet', tab: '42 Testnet', badge: '42Testnet',
+    explorer: 'https://testnet-scan.infinitedrive.xyz', site: 'https://42g-testnet.pages.dev/' })
+});
+/** The page's data-id-chain ("421018001") as one of ID_NETWORKS; anything else is refused. */
+export function idNetwork(value) {
+  const found = Object.hasOwn(ID_NETWORKS, String(value)) ? ID_NETWORKS[String(value)] : null;
+  if (!found) throw new Error('ID_NETWORK_UNKNOWN');
+  return found;
+}
 const NAME = /^[a-z0-9_]{1,64}$/;
 const lower = (v) => String(v).toLowerCase();
 const isTime = (t) => Number.isSafeInteger(t) && t > 1_500_000_000 && t < 4_000_000_000;
@@ -37,11 +56,36 @@ function tokenOf(ref) {
 }
 
 /**
- * The ID side from idgram-state. Throws when the answer is not the V4 trial's
- * (another chain, another shape), so nothing unchecked reaches the screen.
+ * Each post's place: the CAWDBP space of the post its reply chain starts from (as
+ * bbs-data.mjs spacesOf and the Indexer's page-views.mjs read it). 42GRAM's own posts
+ * have none; 42Channel's are in "42gram.bbs". Post id (lowercase) -> space or null.
  */
-export function idModel(state) {
-  if (state?.mode !== 'MAINNET_READ_ONLY' || state.profile?.chainId !== 421018 || !Array.isArray(state.snapshot?.posts)) {
+function placesOf(posts) {
+  const byId = new Map(posts.map((p) => [lower(p.postId), p]));
+  const place = new Map();
+  for (const id of byId.keys()) {
+    const trail = [];
+    let at = byId.get(id), space = null;
+    for (let step = 0; at && step < 4096; step++) {
+      const here = lower(at.postId);
+      if (place.has(here)) { space = place.get(here); break; }
+      trail.push(here);
+      if (!at.replyTo) { space = typeof at.space === 'string' && at.space ? at.space : null; break; }
+      at = byId.get(lower(at.replyTo)) || null;
+    }
+    for (const here of trail) place.set(here, space);
+  }
+  return place;
+}
+
+/**
+ * The ID side from idgram-state. Throws when the answer is not the expected network's
+ * (another chain, another shape), so nothing unchecked reaches the screen. Only 42GRAM's
+ * timeline is shown: posts in a space (42Channel's topics and comments) are left out.
+ */
+export function idModel(state, { chainId = 421018 } = {}) {
+  const network = idNetwork(chainId);
+  if (state?.mode !== 'MAINNET_READ_ONLY' || state.profile?.chainId !== network.chainId || !Array.isArray(state.snapshot?.posts)) {
     throw new Error('ID_STATE_INVALID');
   }
   const snap = state.snapshot;
@@ -52,7 +96,9 @@ export function idModel(state) {
     if (a.admission === 'VALID_PENDING_FINALITY' && a.kind === 'post.create' && a.eventCommitment) created.set(lower(a.eventCommitment), a);
   }
   const social = summarizeSocial(snap);
-  const live = snap.posts.filter((p) => p && !p.deleted && typeof p.postId === 'string');
+  const valid = snap.posts.filter((p) => p && typeof p.postId === 'string');
+  const places = placesOf(valid);
+  const live = valid.filter((p) => !p.deleted && !places.get(lower(p.postId)));
   const byId = new Map(live.map((p) => [lower(p.postId), p]));
   const replies = new Map();
   for (const p of live) if (p.replyTo && byId.has(lower(p.replyTo))) replies.set(lower(p.replyTo), (replies.get(lower(p.replyTo)) || 0) + 1);
@@ -107,8 +153,50 @@ export function idModel(state) {
       // The name only, not the chain after it: a search for "2" must not find every "@…@42Chain".
       return sortItems(posts.filter((x) => matchesSearch(terms, x.text, x.author?.name ? '@' + x.author.name : '')));
     },
-    asOfBlock: Number(snap.asOfBlockNumber) || null
+    asOfBlock: Number(snap.asOfBlockNumber) || null,
+    network
   };
+}
+
+// ---- The icons: each name's CAW NAME NFT picture (2026-12-12) ----
+// The readers give each card's picture as an inline SVG or PNG (data: URI), shown with <img>
+// (an SVG there runs no script; the page's CSP allows data: images and nothing else outside).
+const CARD_IMAGE = /^data:image\/(?:svg\+xml|png);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const MAX_CARD_IMAGE = 64_000;
+export const CARDS_PER_REQUEST = 50;
+const ID_REF = /^cawdbp:eip155:\d{1,20}:0x[0-9a-f]{40}:\d{1,78}$/;
+
+/** Which card an author's icon is: "ID:<accountRef>" / "QL1:<id>"; null when there is none to ask for. */
+export function cardKey(author) {
+  if (author?.chain === 'ID' && typeof author.ref === 'string' && ID_REF.test(author.ref)) return 'ID:' + author.ref;
+  if (author?.chain === 'QL1' && Number.isSafeInteger(author.id) && author.id > 0) return 'QL1:' + author.id;
+  return null;
+}
+
+/** The reads for these card keys: [{ chain, values }] with at most CARDS_PER_REQUEST values each. */
+export function cardRequests(keys) {
+  const by = { ID: [], QL1: [] };
+  for (const key of new Set(keys)) {
+    const cut = String(key).indexOf(':');
+    const chain = String(key).slice(0, cut), value = String(key).slice(cut + 1);
+    if (by[chain] && cardKey(chain === 'QL1' ? { chain, id: Number(value) } : { chain, ref: value }) === key) by[chain].push(value);
+  }
+  const out = [];
+  for (const chain of ['ID', 'QL1']) {
+    for (let i = 0; i < by[chain].length; i += CARDS_PER_REQUEST) out.push({ chain, values: by[chain].slice(i, i + CARDS_PER_REQUEST) });
+  }
+  return out;
+}
+
+/** A reader's answer to one card request: Map key -> picture for the asked ones whose picture is usable. */
+export function acceptCards(request, body) {
+  const out = new Map();
+  const cards = body?.cards && typeof body.cards === 'object' ? body.cards : {};
+  for (const value of request.values) {
+    const image = Object.hasOwn(cards, value) ? cards[value] : null;
+    if (typeof image === 'string' && image.length <= MAX_CARD_IMAGE && CARD_IMAGE.test(image)) out.set(request.chain + ':' + value, image);
+  }
+  return out;
 }
 
 /** Newest first; in the same second ID before QL1, then by the order on the chain. */

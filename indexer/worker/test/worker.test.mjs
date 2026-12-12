@@ -127,3 +127,39 @@ test('the photo server asks how many live and deleted posts carry a photo (audit
   try { assert.equal((await other2.get('/v1/media/' + PHOTO_A)).body.error, 'DATABASE_PROFILE_MISMATCH'); }
   finally { await other2.mf.dispose(); }
 });
+
+test('cards: each known account\'s CAW NAME picture, read-only pages included; unknown accounts are not read (2026-12-12)', async () => {
+  const { Interface } = await import('ethers');
+  const abi = new Interface(['function tokenURI(uint256 tokenId) view returns (string)']);
+  const nft = profile.collections[0].address.toLowerCase();
+  const acct = (id) => `cawdbp:eip155:${profile.chainId}:${nft}:${id}`;
+  const svg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
+  const asked = [];
+  const mf = new Miniflare({
+    modules: true, scriptPath: script, compatibilityDate: '2025-01-01', compatibilityFlags: ['nodejs_compat'],
+    d1Databases: { DB: 'indexer-' + Math.random().toString(36).slice(2) },
+    bindings: { PROFILE: JSON.stringify(profile), RPC_URL: 'https://rpc.test', ALLOWED_ORIGINS: 'https://page.test', READ_ORIGINS: 'https://cawgram.test' },
+    outboundService: async (request) => {
+      const { id, params } = await request.json();
+      const token = Number(abi.decodeFunctionData('tokenURI', params[0].data)[0]);
+      asked.push(token);
+      const uri = 'data:application/json;base64,' + Buffer.from(JSON.stringify({ name: 'n' + token, image: svg })).toString('base64');
+      return Response.json({ jsonrpc: '2.0', id, result: abi.encodeFunctionResult('tokenURI', [uri]) });
+    }
+  });
+  try {
+    const db = await mf.getD1Database('DB');
+    await stored(profileFingerprint(profile))(db);
+    await db.prepare("UPDATE blobs SET data = ? WHERE key = 'snapshot'").bind(JSON.stringify({ asOfBlockNumber: 10, asOfBlockHash: '0x' + 'cd'.repeat(32),
+      transfers: [{ accountRef: acct(5) }, { accountRef: acct(6) }], anchors: [], recaws: [], posts: [] })).run();
+    const r = await mf.dispatchFetch('https://indexer.test/api/names-v4/cards?accounts=' + [acct(5), acct(7), acct(6)].join(','),
+      { headers: { origin: 'https://cawgram.test' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('access-control-allow-origin'), 'https://cawgram.test');
+    assert.deepEqual(await r.json(), { chainId: profile.chainId, cards: { [acct(5)]: svg, [acct(6)]: svg } });
+    assert.deepEqual(asked.sort(), [5, 6], 'token 7 is not in the snapshot and is never read');
+    for (const q of ['', '?accounts=', '?accounts=' + Array.from({ length: 51 }, (_, i) => acct(i)).join(',')]) {
+      assert.equal((await mf.dispatchFetch('https://indexer.test/api/names-v4/cards' + q)).status, 400, q.slice(0, 20));
+    }
+  } finally { await mf.dispose(); }
+});

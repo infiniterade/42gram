@@ -72,6 +72,19 @@ test('the Worker catches up from QL1, serves the timeline, and stops on other co
     assert.ok(mine.items.every((x) => x.author.id === one.author.id));
     const found = await (await get('/api/ql1/search?q=' + encodeURIComponent(one.author.name))).json();
     assert.ok(found.items.length > 0);
+    // The names' card pictures (CAWGRAM's icons, 2026-12-12): read once from the node, then kept.
+    const cardRes = await get('/api/ql1/cards?ids=' + [one.author.id, 999999, one.author.id].join(','));
+    assert.equal(cardRes.status, 200);
+    assert.match(cardRes.headers.get('cache-control'), /max-age=86400/);
+    const cardBody = await cardRes.json();
+    assert.deepEqual(Object.keys(cardBody.cards), [String(one.author.id)], 'a name the reader has not seen is not read');
+    assert.match(cardBody.cards[one.author.id], /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/);
+    ref.down = true;
+    assert.deepEqual((await (await get('/api/ql1/cards?ids=' + one.author.id)).json()).cards, cardBody.cards, 'kept: the node is not needed again');
+    ref.down = false;
+    for (const bad of ['', '?ids=', '?ids=abc', '?ids=0', '?ids=' + Array.from({ length: 51 }, (_, i) => i + 1).join(',')]) {
+      assert.equal((await get('/api/ql1/cards' + bad)).status, 400, bad.slice(0, 20));
+    }
     assert.equal((await mf.dispatchFetch('https://ql1.test/api/ql1/feed', { method: 'POST', body: '{}' })).status, 405);
     assert.equal((await get('/api/ql1/feed/extra')).status, 404);
 

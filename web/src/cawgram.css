@@ -26,3 +26,6 @@ a.act { text-decoration: none; }
 .cg-more [hidden] { display: none; }
 .cg-name { margin: 14px 24px 0; }
 #view-top .text-link { margin: 12px 24px 0; }
+
+/* The name page's icon keeps its square (the CAW NAME picture, 2026-12-12): .profile-top > div would stretch it. */
+.cg-name .profile-top > .tile { flex: 0 0 60px; }

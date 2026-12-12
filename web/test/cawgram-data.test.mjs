@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, idModel, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
+import { acceptCards, cardKey, cardRequests, handle, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
 
 const ref = (n) => 'cawdbp:eip155:421018:0x2c18e5b70723c345e02ab5937f8cf75d54dae556:' + n;
 const pid = (n) => '0x' + String(n).padStart(64, '0');
@@ -60,10 +60,41 @@ test('ID: posts, replies, ReCAWs with their times, counts and names', () => {
   assert.deepEqual(m.byAuthor('alice').map((x) => x.key), ['ID:recaw:350:1:0', p1.key]);
 });
 
-test('ID: an answer that is not the V4 trial on Infinite Drive is refused', () => {
+test('ID: an answer that is not the expected 42 network is refused', () => {
   assert.throws(() => idModel({ ...idState(), profile: { chainId: 1 } }), /ID_STATE_INVALID/);
   assert.throws(() => idModel({ mode: 'LOCAL_ONLY', profile: { chainId: 421018 }, snapshot: { posts: [] } }), /ID_STATE_INVALID/);
   assert.throws(() => idModel(null), /ID_STATE_INVALID/);
+  // The page built for the testnet takes only the testnet's answer, and the other way round.
+  assert.throws(() => idModel(idState(), { chainId: 421018001 }), /ID_STATE_INVALID/);
+  assert.throws(() => idModel({ ...idState(), profile: { chainId: 421018001 } }), /ID_STATE_INVALID/);
+  assert.throws(() => idModel(idState(), { chainId: 1 }), /ID_NETWORK_UNKNOWN/);
+});
+
+test('ID: the 42 Chain Testnet (2026-12-12), and only 42GRAM\'s posts (not 42Channel\'s)', () => {
+  const state = idState();
+  state.profile = { chainId: 421018001 };
+  const at = 1763000500;
+  state.snapshot.posts.push(
+    // a 42Channel topic, a comment on it, and a reply to that comment (no space of its own)
+    { postId: pid(10), accountRef: ref(1), text: 'topic', media: [], deleted: false, anchoredAt: String(at), blockNumber: 450, space: '42gram.bbs' },
+    { postId: pid(11), accountRef: ref(2), text: 'comment', media: [], deleted: false, anchoredAt: String(at + 1), blockNumber: 451, replyTo: pid(10), space: '42gram.bbs' },
+    { postId: pid(12), accountRef: ref(1), text: 'reply', media: [], deleted: false, anchoredAt: String(at + 2), blockNumber: 452, replyTo: pid(11) });
+  state.snapshot.recaws.push({ postId: pid(10), accountRef: ref(2), position: [460, 0, 0] });
+  const m = idModel(state, { chainId: 421018001 });
+  assert.equal(m.network.label, '42 Chain Testnet');
+  assert.equal(m.network.explorer, 'https://testnet-scan.infinitedrive.xyz');
+  assert.ok(!m.items.some((x) => [pid(10), pid(11), pid(12)].includes(x.target?.id ?? x.id)), '42Channel stays on 42Channel');
+  assert.equal(m.items.length, 5, 'the same 42GRAM items as before');
+  assert.deepEqual(m.search('topic'), []);
+  assert.equal(m.nameInfo('alice').posts, 1);
+});
+
+test('ID networks: the page names one of the two', () => {
+  assert.equal(idNetwork('421018001').tab, '42 Testnet');
+  assert.equal(idNetwork('421018001').site, 'https://42g-testnet.pages.dev/');
+  assert.equal(idNetwork(421018).label, '42 Chain');
+  assert.equal(idNetwork(421018).testnet, false);
+  for (const bad of [undefined, '', '1', 'toString', '__proto__']) assert.throws(() => idNetwork(bad), /ID_NETWORK_UNKNOWN/);
 });
 
 const q = (seq, extra = {}) => ({ chain: 'QL1', key: 'QL1:' + seq, kind: 'post', seq, time: 1763000000 + seq, block: 1, tx: '0x' + 'c'.repeat(64),
@@ -125,4 +156,25 @@ test('CAWGRAM opens only on its own address (or this PC)', async () => {
   assert.throws(() => assertCawgramOrigin(new URL('http://cawgram.pages.dev/')));
   assert.throws(() => assertCawgramOrigin(new URL('https://cawgram.pages.dev.evil.test/')));
   assert.throws(() => assertCawgramOrigin(new URL('https://idgram-trial.pages.dev/')));
+});
+
+test('icons: which CAW NAME card each author is, the reads for them, and what is accepted (2026-12-12)', () => {
+  const svg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
+  assert.equal(cardKey({ chain: 'ID', ref: ref(1), id: '1' }), 'ID:' + ref(1));
+  assert.equal(cardKey({ chain: 'QL1', id: 190 }), 'QL1:190');
+  for (const author of [null, {}, { chain: 'ID', ref: 'junk' }, { chain: 'ID', id: '1' }, { chain: 'QL1', id: 0 }, { chain: 'QL1', id: '190' }, { chain: 'ETH', id: 1 }]) {
+    assert.equal(cardKey(author), null, JSON.stringify(author));
+  }
+  const many = Array.from({ length: 52 }, (_, i) => 'QL1:' + (i + 1));
+  const reqs = cardRequests(['ID:' + ref(1), 'QL1:7', 'ID:' + ref(1), 'ID:junk', 'QL1:x', ...many]);
+  assert.deepEqual(reqs.map((r) => [r.chain, r.values.length]), [['ID', 1], ['QL1', 50], ['QL1', 2]]);
+  assert.deepEqual(reqs[0].values, [ref(1)]);
+  assert.equal(reqs[1].values[0], '7');
+  // Only asked keys, only inline SVG/PNG pictures.
+  const got = acceptCards({ chain: 'QL1', values: ['7', '8', '9', '10'] },
+    { cards: { 7: svg, 8: 'https://example.invalid/8.svg', 9: 'data:image/svg+xml,<svg onload="x()"/>', 11: svg, 10: svg.slice(0, 26) + 'A'.repeat(64_000) } });
+  assert.deepEqual([...got.entries()], [['QL1:7', svg]]);
+  assert.deepEqual([...acceptCards({ chain: 'ID', values: [ref(1)] }, { cards: { [ref(1)]: svg } }).keys()], ['ID:' + ref(1)]);
+  assert.equal(acceptCards({ chain: 'ID', values: [ref(1)] }, null).size, 0);
+  assert.equal(acceptCards({ chain: 'ID', values: ['__proto__'] }, JSON.parse('{"cards":{"__proto__":"' + svg + '"}}')).size, 1, 'a key is a key');
 });

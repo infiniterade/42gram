@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Interface } from 'ethers';
-import { createNameResolver, nameFromTokenUri } from '../real-post-trial/token-names.mjs';
+import { MAX_CARD_IMAGE, createNameResolver, imageFromTokenUri, nameFromTokenUri } from '../real-post-trial/token-names.mjs';
 
 const NFT = '0x2B8878725CC7906FADb40D315A97B68C4AF95040';
 const ref = (id, nft = NFT, chain = 421018) => `cawdbp:eip155:${chain}:${nft.toLowerCase()}:${id}`;
@@ -91,4 +91,28 @@ test('does not wait for a slow source; the answer arrives on a later request', a
   release();
   await new Promise((done) => setTimeout(done, 20));
   assert.deepEqual(await resolve([{ accountRef: ref(1) }]), { [ref(1)]: 'slow' });
+});
+
+test('the card picture: an inline SVG or PNG only, and the same reads give it (CAWGRAM icons, 2026-12-12)', async () => {
+  const svg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  assert.equal(imageFromTokenUri(inline({ name: 'caw', image: svg })), svg);
+  assert.equal(imageFromTokenUri(inline({ name: 'caw', image: png })), png);
+  for (const image of ['https://example.invalid/card.svg', 'ipfs://bafy/card.svg', 'data:text/html;base64,PGI+',
+    'data:image/svg+xml,<svg onload="x()"/>', 'data:image/svg+xml;base64,AA AA', 'data:image/svg+xml;base64,' + 'A'.repeat(MAX_CARD_IMAGE), '', null, 7]) {
+    assert.equal(imageFromTokenUri(inline({ name: 'caw', image })), null, String(image).slice(0, 40));
+  }
+  assert.equal(imageFromTokenUri('https://example.invalid/1.json'), null);
+
+  const calls = [];
+  const rpc = async (method, params) => {
+    calls.push(params);
+    const id = Number(abi.decodeFunctionData('tokenURI', params[0].data)[0]);
+    return encode(inline({ name: 'name' + id, image: id === 2 ? 'https://example.invalid/2.svg' : svg }));
+  };
+  const resolve = createNameResolver({ rpc, chainId: 421018, collection: NFT });
+  assert.deepEqual(await resolve.cards([ref(1), ref(2), ref(1), ref(9, '0x' + '11'.repeat(20)), 'junk']), { [ref(1)]: svg });
+  assert.equal(calls.length, 2, 'another collection or a malformed ref is never read');
+  assert.deepEqual(await resolve([{ accountRef: ref(1) }, { accountRef: ref(2) }]), { [ref(1)]: 'name1', [ref(2)]: 'name2' });
+  assert.equal(calls.length, 2, 'names and pictures come from the same kept reads');
 });

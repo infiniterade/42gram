@@ -1,14 +1,29 @@
-# CAWGRAM（ID と QL1 を見るだけ）
+# CAWGRAM（42 と QL1 を見るだけ）
 
-CAWGRAM は、42 Chainと QL1 にある CAW の投稿を、1つのタイムラインで見る画面です。
+CAWGRAM は、42GRAM と QL1 にある CAW の投稿を、1つのタイムラインで見る画面です。
 見るだけで、ウォレットの接続も署名もしません。公開の住所は https://cawgram.pages.dev です（2026-11-15 決定）。
+
+42 側は、本番までは **42 Chain Testnet（421018001）の 42GRAM** を出します（2026-12-12。それまでは
+古い試験の CAW NAME TEST／testCAW、names-v4 を出していました）。42Channel（掲示板）の書き込み
+（space のある投稿と、その返信）は出しません。どのネットワークを読むかは、画面の HTML の
+`data-id-state`（Indexer の住所）と `data-id-chain`（チェーン ID）で決まり、画面の「42 Chain Testnet」
+「42Testnet」などの言葉と「記録」のリンク先（testnet-scan）も、`data-id-chain` に合わせて変わります
+（`web/src/cawgram-data.mjs` の `ID_NETWORKS`）。
+
+アイコンは、その名前の **CAW NAME の NFT の絵**（tokenURI の中の SVG／PNG）です（2026-12-12）。
+42 側は 42 Indexer の `GET /api/names-v4/cards?accounts=…`、QL1 側は QL1 Indexer の
+`GET /api/ql1/cards?ids=…` から、画面に出ている名前の分だけ（1 回 50 件まで）読みます。
+どちらも、Indexer が知っている名前（42 はスナップショットの持ち主、QL1 は記録に出てきた名前）しか
+チェーンに問い合わせません。QL1 の絵は一度読んだら D1（`ql1_cards`）に残します（名前の絵は変わらないため）。
+受け取るのは data: の SVG／PNG だけで、`<img>` で出します（SVG の中のスクリプトは動きません）。
+読めるまで・読めないときは、これまでどおり頭文字のアイコンです。
 
 ## 部品
 
 | 部品 | 場所 | 役目 |
 | --- | --- | --- |
 | 画面 | `web/cawgram.html`、`web/src/cawgram*.mjs` | 2つの Indexer から読み、新しい順に並べる。`npm run build:cawgram` で `web/dist-cawgram/` |
-| ID Indexer | `indexer/worker/`（今あるもの） | `READ_ORIGINS` の CAWGRAM には読み取り（GET）だけを許す。ReCAW の時刻（`blockTimes`）も渡す |
+| 42 Indexer | `indexer/worker/`（いまは `wrangler.testnet.toml` の Worker） | `READ_ORIGINS` の CAWGRAM には読み取り（GET）だけを許す。ReCAW の時刻（`blockTimes`）も渡す |
 | QL1 Indexer | `indexer/ql1/`（新しい） | QL1 の CawActions を D1 に読み、タイムライン・投稿・名前・検索を答える Worker（`cawgram-ql1`） |
 | ETH | まだない | 公式の CAW プロトコル（名前は Ethereum、投稿の記録は Base）の本番が始まったら足す |
 
@@ -40,8 +55,8 @@ QL1 の全履歴は `.github/workflows/ql1-dump.yml`（手で動かす）で取�
 
 ## 本番切替（42GRAM 本番 Indexer を読む）
 
-今の公開 CAWGRAM の ID 側は、試験 Indexer（CAW NAME TEST／testCAW、names-v4）の
-状態 `https://idgram-indexer.infiniterade42.workers.dev/api/names-v4/idgram-state` を読んでいます。
+今の公開 CAWGRAM の 42 側は、テストネットの Indexer の
+状態 `https://idgram-indexer-testnet.infiniterade42.workers.dev/api/names-v4/idgram-state` を読んでいます。
 本番（42 Chain の本番 CAW NAME／本物の CAW、bound-v1）への切替は、設定だけの作業として
 用意してあります。本番コントラクトの住所が決まるまでは切り替えません
 （`web/src/production-contracts.mjs` のロックとは独立に、こちらも住所を書きません）。
@@ -54,12 +69,23 @@ QL1 の全履歴は `.github/workflows/ql1-dump.yml`（手で動かす）で取�
 2. 画面を本番向けにビルドする：`web` で
    `CAWGRAM_ID_STATE=https://<本番 Indexer のホスト>/api/names-v4/idgram-state npm run build:cawgram:production`。
    この URL が無い（未デプロイの）うちは、スクリプトが理由を表示して何もビルドしません。
-   QL1 側の読み先は試験・本番で同じです。
+   このビルドでは `data-id-chain` が `421018` になり、画面の言葉も「42 Chain」に変わります。
+   QL1 側の読み先はテストネット・本番で同じです。
 3. `web/dist-cawgram/` を今まで通り `cawgram` プロジェクトへ置く。
+
+## テストネットの 42GRAM と CAW NAME のアイコンを出す（2026-12-12）
+
+1. テストネットの Indexer を置き直す：`indexer\worker` で `npm run build` → `npx wrangler@4.158.0 deploy -c wrangler.testnet.toml`。
+   `READ_ORIGINS`（CAWGRAM の読み取りだけを許す）と `cards` の読み取りが入ります。プロファイルは同じなので D1 はそのままです。
+2. QL1 Indexer を置き直す：`indexer\ql1\worker` で `npm run build` → `npx wrangler@4.158.0 deploy`。
+   `cards` の読み取りが入ります。D1 には `ql1_cards` の表が足されるだけで、今の記録はそのままです。
+3. 画面：`web` で `npm run build:cawgram` → `npx wrangler@4.158.0 pages deploy dist-cawgram --project-name cawgram`。
+   1 を先にしないと、公開の CAWGRAM は 42 側を読めません（「42 Chain Testnet の記録を読み込めませんでした」）。
+   2 がまだのうちは、QL1 のアイコンが頭文字のままになるだけです。
 
 ## 置き方（本人の PowerShell）
 
-1. ID Indexer を置き直す（`indexer\worker` で `npx wrangler@4.158.0 deploy`）。
+1. 42 Indexer を置き直す（`indexer\worker` で `npx wrangler@4.158.0 deploy`。いまのテストネットは上の手順）。
 2. QL1 Indexer：`indexer\ql1\worker` で `npx wrangler@4.158.0 d1 create cawgram-ql1` → `wrangler.toml` の `database_id` に書く →
    `npx wrangler@4.158.0 deploy`。最初の数分で 2025-04-30 からの記録に追いつく。
 3. 画面：`web` で `npx wrangler@4.158.0 pages project create cawgram` → `npx wrangler@4.158.0 pages deploy dist-cawgram --project-name cawgram`。

@@ -12,14 +12,16 @@ licenses of this repository:
 
   - assets/caw-mark.png
   - assets/caw-round-mark.png
+  - web/public/cawgram-favicon.png (CAWGRAM's favicon)
   - the same images embedded as data: URIs in the deployment data, e.g.
     web/src/names-production-artifacts-launcher.json,
     web/src/names-airdrop-trial.json and
     indexer/real-post-trial/place-names.js
 
-They are included only so that anyone can check the mark that the CAW NAME
+They are included so that anyone can check the mark that the CAW NAME
 contract shows on its NFT cards (it is stored on chain when the contract is
-placed). Ask the CAW community before using them for anything else.
+placed), and as CAWGRAM's favicon. Ask the CAW community before using them
+for anything else.
 
 Third-party code
 ----------------
@@ -28,4 +30,5 @@ licenses. npm packages keep their own licenses.
 
 日本語：CAW のロゴ画像（上の一覧）は CAW コミュニティのもので、このリポジトリの
 ライセンスの対象外です。CAW NAME の NFT カードのマーク（コントラクトを置くときに
-チェーンに記録されます）を誰でも確かめられるように入れています。
+チェーンに記録されます）を誰でも確かめられるようにするためと、CAWGRAM のファビコン
+として入れています。

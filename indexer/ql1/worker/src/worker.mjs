@@ -6,6 +6,8 @@
 //   GET /api/ql1/post/<seq>        a post and its replies
 //   GET /api/ql1/name/<name|id>    a name: follows and posts counts
 //   GET /api/ql1/search?q=         posts by words or name
+//   GET /api/ql1/cards?ids=1,2,…   the names' card pictures (inline SVG), at most 50 known names;
+//                                  each is read from the chain once and kept (CAWGRAM's icons, 2026-12-12)
 //   GET /health
 // Everything here is public chain data: reads are open, and the pages listed in
 // ALLOWED_ORIGINS get CORS headers. Nothing here holds a key or sends a transaction.
@@ -16,6 +18,8 @@
 import { jsonRpc } from '../../src/rpc.mjs';
 import { syncQl1 } from '../../src/sync.mjs';
 import { ql1Store } from '../../src/d1-store.mjs';
+import { QL1, imageFromCard } from '../../src/decode.mjs';
+import { AbiCoder } from 'ethers';
 
 const BASE = '/api/ql1/';
 // The source not answering, or a node without the history, is passing: the
@@ -24,6 +28,36 @@ const BASE = '/api/ql1/';
 const STOPPING = new Set(['WRONG_CHAIN', 'CONTRACT_CHANGED', 'INVALID_DATABASE']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const list = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+const MAX_CARDS = 50;
+const tokenUriCall = (id) => ({ method: 'eth_call', params: [{ to: QL1.names, data: '0xc87b56dd' + BigInt(id).toString(16).padStart(64, '0') }, 'latest'] });
+const decodeString = (hex) => { try { return AbiCoder.defaultAbiCoder().decode(['string'], hex)[0]; } catch { return null; } };
+
+/**
+ * The card pictures of these ids (names the reader has seen): kept ones from D1, the rest
+ * read now in one batch and kept. A node that does not answer leaves them for next time.
+ */
+async function cardsFor(store, rpcUrl, ids) {
+  const known = await store.knownNames(ids);
+  const wanted = ids.filter((id) => known.has(id));
+  const kept = await store.storedCards(wanted);
+  const missing = wanted.filter((id) => !kept.has(id));
+  if (missing.length) {
+    const rpc = jsonRpc(rpcUrl);
+    let answers = null;
+    try { answers = await rpc.batch(missing.map(tokenUriCall)); } catch { answers = null; }
+    if (!answers && missing.length <= 10) { // one missing token reverts a whole batch on some nodes
+      answers = [];
+      for (const id of missing) { try { answers.push(await rpc.call('eth_call', tokenUriCall(id).params)); } catch { answers.push(undefined); } }
+    }
+    const read = [];
+    (answers || []).forEach((hex, k) => { if (typeof hex === 'string') read.push([missing[k], imageFromCard(decodeString(hex))]); });
+    for (const [id, image] of read) kept.set(id, image);
+    try { await store.saveCards(read, Date.now()); } catch { /* read again next time */ }
+  }
+  const cards = {};
+  for (const id of wanted) if (kept.get(id)) cards[id] = kept.get(id);
+  return cards;
+}
 
 function settings(env) {
   if (!/^https?:\/\//.test(env.RPC_URL || '')) throw new Error('RPC_URL is required');
@@ -98,6 +132,13 @@ export default {
       if (call === 'name' && arg) {
         const found = /^[a-z0-9_]{1,64}$|^\d{1,16}$/.test(arg) ? await store.name(arg) : null;
         return found ? reply(200, found, 10) : reply(404, { error: 'NO_SUCH_NAME' });
+      }
+      if (call === 'cards' && arg === undefined) {
+        const raw = list(q.get('ids'));
+        if (!raw.length || raw.length > MAX_CARDS || !raw.every((x) => /^[1-9]\d{0,15}$/.test(x))) return reply(400, { error: 'BAD_REQUEST' });
+        const ids = [...new Set(raw.map(Number))];
+        // A day in the browser: a name's card never changes.
+        return reply(200, { chainId: QL1.chainId, cards: await cardsFor(store, settings(env).rpcUrl, ids) }, 86400);
       }
       if (call === 'search' && arg === undefined) {
         const text = (q.get('q') || '').slice(0, 100);

@@ -133,17 +133,30 @@ export function splitMarker(text) {
 }
 
 const NAME = /^[a-z0-9_]{1,64}$/;
-/** The name on a CawName card (tokenURI), or null when the card cannot be read. */
-export function nameFromCard(uri) {
-  if (typeof uri !== 'string') return null;
+/** A CawName card (tokenURI) as its JSON document, or null when it cannot be read. */
+function cardDocument(uri) {
+  if (typeof uri !== 'string' || uri.length > 200_000) return null;
   let json;
   try {
     if (uri.startsWith('data:application/json;base64,')) json = new TextDecoder().decode(Uint8Array.from(atob(uri.slice(29)), (c) => c.charCodeAt(0)));
     else if (uri.startsWith('data:application/json,')) json = decodeURIComponent(uri.slice(22));
     else return null;
-    const name = JSON.parse(json)?.name;
-    return typeof name === 'string' && NAME.test(name) ? name : null;
+    const doc = JSON.parse(json);
+    return doc && typeof doc === 'object' ? doc : null;
   } catch { return null; }
+}
+/** The name on a CawName card (tokenURI), or null when the card cannot be read. */
+export function nameFromCard(uri) {
+  const name = cardDocument(uri)?.name;
+  return typeof name === 'string' && NAME.test(name) ? name : null;
+}
+// The card's picture (CAWGRAM's icons, 2026-12-12): the QL1 cards are inline SVGs of about 3 KB.
+export const MAX_CARD_IMAGE = 64_000;
+const CARD_IMAGE = /^data:image\/(?:svg\+xml|png);base64,[A-Za-z0-9+/]+={0,2}$/;
+/** The picture on a CawName card: a base64 data:image/svg+xml or data:image/png only (never a link), else null. */
+export function imageFromCard(uri) {
+  const image = cardDocument(uri)?.image;
+  return typeof image === 'string' && image.length <= MAX_CARD_IMAGE && CARD_IMAGE.test(image) ? image : null;
 }
 
 /** A text normalised for search, the way IDGRAM searches: NFKC, lower case, hiragana as katakana. */

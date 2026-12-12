@@ -74,3 +74,18 @@ test('names come from the cards', () => {
 test('search text treats hiragana as katakana, as IDGRAM does', () => {
   assert.equal(searchText('ひらがな ＡＢＣ'), 'ヒラガナ abc');
 });
+
+test('the picture on a CawName card: an inline SVG or PNG only (2026-12-12)', async () => {
+  const { imageFromCard, MAX_CARD_IMAGE } = await import('../src/decode.mjs');
+  const card = (doc) => 'data:application/json;base64,' + Buffer.from(JSON.stringify(doc)).toString('base64');
+  const svg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
+  assert.equal(imageFromCard(card({ name: 'neptune', image: svg })), svg);
+  for (const image of ['https://example.invalid/x.svg', 'data:image/svg+xml,<svg/>', 'data:text/html;base64,PGI+',
+    'data:image/svg+xml;base64,' + 'A'.repeat(MAX_CARD_IMAGE), null, 1]) {
+    assert.equal(imageFromCard(card({ name: 'neptune', image })), null, String(image).slice(0, 30));
+  }
+  assert.equal(imageFromCard('https://example.invalid/1.json'), null);
+  assert.equal(imageFromCard(null), null);
+  const fx = loadFixture('ql1-sample.json.gz');
+  assert.match(imageFromCard(fx.cards['190']), /^data:image\/svg\+xml;base64,/, 'a recorded QL1 card');
+});

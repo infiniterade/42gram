@@ -12,8 +12,9 @@ Copyright (c) 2026 infiniterade.
   Each source file carries an `SPDX-License-Identifier` line; files without one (HTML, CSS,
   JSON, SQL, settings) follow the folder they are in.
 - **Documents** (`docs/`, the `README.md` files): the same license as the code they describe.
-- **Not covered:** the CAW logo images (`assets/caw-mark.png`, `assets/caw-round-mark.png` and
-  the same images embedded as data URIs) belong to the CAW community. See [`NOTICE`](NOTICE).
+- **Not covered:** the CAW logo images (`assets/caw-mark.png`, `assets/caw-round-mark.png`,
+  CAWGRAM's favicon `web/public/cawgram-favicon.png`, and the same images embedded as data URIs)
+  belong to the CAW community. See [`NOTICE`](NOTICE).
 - **Third-party code:** `lib/forge-std`, `lib/openzeppelin-contracts` and npm packages keep
   their own licenses (OpenZeppelin is MIT, which is compatible).
 
