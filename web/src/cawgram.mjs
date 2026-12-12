@@ -22,7 +22,7 @@ import { LANGUAGES, PREFERENCES_KEY, T, captureStaticText, language, locale } fr
 import { TIME_ZONES, createPreferences, formatFullTime } from './preferences.mjs';
 import { createPostTranslation } from './post-translation.mjs';
 import { createBookmarks } from './bookmarks.mjs';
-import { EXPLORERS, acceptCards, bookmarkKey, cardKey, cardRequests, gramPostUrl, handle, historyModel, idModel, nftUrl, ql1Accounts, socialFiPostUrl, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
+import { EXPLORERS, acceptCards, boardUrl, bookmarkKey, cardKey, cardRequests, gramPostUrl, handle, historyModel, idModel, nftUrl, ql1Accounts, socialFiPostUrl, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
 
 const root = document.documentElement;
 // The words written in the page's HTML, in the chosen 表示言語 (i18n/index.mjs), before anything is drawn.
@@ -393,6 +393,12 @@ function card(item, { focus = false } = {}) {
   const head = el('div', 'post-head');
   const href = nameHref(post.author);
   head.append(href ? link(href, 'post-name', handle(post.author)) : el('span', 'post-name', handle(post.author)), badge(post.chain));
+  // 42Channel (掲示板) and any other CAWDBP place: marked next to the chain.
+  if (post.board) {
+    const chip = el('span', 'cg-chain cg-board', '42Channel');
+    chip.title = T('42Channel（掲示板）の書き込み');
+    head.append(chip);
+  } else if (post.place) head.append(el('span', 'cg-chain cg-board', post.place));
   const time = el('span', 'post-time', timeOf(post.time));
   time.title = T('チェーンに記録された日時：{time}', { time: formatFullTime(post.time, { language: language(), timeZone }) });
   head.append(time);
@@ -400,10 +406,20 @@ function card(item, { focus = false } = {}) {
   if (post.edited && post.chain === 'ID') head.append(editedButton(post, main));
   else if (post.edited) time.append(T('（編集済み）'));
   main.append(head);
+  if (post.board) {
+    const line = el('p', 'reply-ref cg-board-ref');
+    const title = post.board.title ?? T('（タイトルなし）');
+    if (post.board.kind === 'topic') line.textContent = T('42Channel のトピック「{title}」', { title });
+    else line.append(link(parentHref(post.board.topicKey), '', T('42Channel「{title}」へのコメント', { title })));
+    main.append(line);
+  }
+  // A comment on the topic itself says so above; 「返信先の投稿」 only for a reply to another comment or post.
   if (post.parentKey) {
-    const ref = el('p', 'reply-ref');
-    ref.append(link(parentHref(post.parentKey), '', post.kind === 'quote' ? T('引用元の投稿') : T('返信先の投稿')));
-    main.append(ref);
+    if (post.parentKey !== post.board?.topicKey) {
+      const ref = el('p', 'reply-ref');
+      ref.append(link(parentHref(post.parentKey), '', post.kind === 'quote' ? T('引用元の投稿') : T('返信先の投稿')));
+      main.append(ref);
+    }
   } else if (post.kind === 'reply' || post.kind === 'quote') {
     main.append(el('p', 'reply-ref', post.kind === 'quote' ? T('引用（元の投稿は見つかりません）') : T('返信（元の投稿は見つかりません）')));
   }
@@ -430,10 +446,13 @@ function card(item, { focus = false } = {}) {
     actions.append(rec);
   }
   // The post on the app it was written for: 42GRAM, or CAW SocialFi (QL1).
-  const elsewhere = post.chain === 'ID' ? gramPostUrl(ID_NET.site, post.id) : socialFiPostUrl(post.cawId, language());
+  // 42Channel's: on the board.
+  const [elsewhere, appName, appTitle] = post.board ? [boardUrl(ID_NET.site, post), '42Channel', T('42Channel で開く')]
+    : post.chain === 'ID' ? [gramPostUrl(ID_NET.site, post.id), '42GRAM', T('42GRAM で開く')]
+      : [socialFiPostUrl(post.cawId, language()), 'CAW SocialFi', T('CAW SocialFi（QL1）で開く')];
   if (elsewhere) {
-    const open = link(elsewhere, 'act act-text act-quiet cg-open', post.chain === 'ID' ? '42GRAM' : 'CAW SocialFi', true);
-    open.title = post.chain === 'ID' ? T('42GRAM で開く') : T('CAW SocialFi（QL1）で開く');
+    const open = link(elsewhere, 'act act-text act-quiet cg-open', appName, true);
+    open.title = appTitle;
     actions.append(open);
   }
   main.append(actions);
@@ -710,7 +729,7 @@ function parse(hash) {
   const parts = path.split('/').filter(Boolean);
   const q = new URLSearchParams(query);
   try {
-    if (!parts.length) return { view: 'home', tab: ['ID', 'QL1'].includes(q.get('tab')) ? q.get('tab') : 'all' };
+    if (!parts.length) return { view: 'home', tab: ['ID', 'QL1', 'BBS'].includes(q.get('tab')) ? q.get('tab') : 'all' };
     if (parts[0] === 'settings' && parts.length === 1) return { view: 'settings' };
     if (parts[0] === 'bookmarks' && parts.length === 1) return { view: 'bookmarks' };
     if (parts[0] === 'post' && parts.length === 4 && ['ID', 'QL1'].includes(parts[1]) && ['likes', 'recaws'].includes(parts[3])) {

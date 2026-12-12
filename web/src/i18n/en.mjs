@@ -1372,7 +1372,6 @@ export default {
   "@名前@42Chain は 42 Chain の名前、@名前@QL1 は QL1 の名前です。同じ名前でも別の人です。": "@name@42Chain is a name on 42 Chain, @name@QL1 a name on QL1. The same name can be different people.",
   "いいね・ReCAW・返信は、同じチェーンの投稿にだけ付きます。": "Likes, ReCAWs and replies only go to posts on the same chain.",
   "42 側は、いまは 42 Chain Testnet の 42GRAM の投稿です（価値のない testCAW。本番ではありません）。": "The 42 side is 42GRAM on the 42 Chain Testnet for now (testCAW with no value; not production).",
-  "42 側は 42GRAM のタイムラインの投稿だけで、42Channel（掲示板）の書き込みは出しません。": "The 42 side shows 42GRAM's timeline only, not the posts of 42Channel (the board).",
   "書きたいとき": "To write",
   "どこから読んでいるか": "Where it reads from",
   "QL1 の 2026 年 2 月ごろまでのいいねは、どの投稿へのものか記録されていないため、数に入りません（チェーン上の数え方と同じです）。": "Likes on QL1 until about February 2026 do not record which post they are for, so they are not counted (as the chain counts them).",
@@ -1402,5 +1401,10 @@ export default {
   "ブックマークは、このブラウザーにだけ保存されます。チェーンには記録されず、ほかの人には見えません。": "Bookmarks are kept in this browser only. Nothing is recorded on the chain, and nobody else can see them.",
   "この投稿を読み込めませんでした（{key}）。": "Could not read this post ({key}).",
   "まだブックマークはありません。投稿の右下のしおりで追加できます。": "No bookmarks yet. Add one with the bookmark at the bottom right of a post.",
-  "QL1 のブックマークを読み込めませんでした。": "Could not read the QL1 bookmarks."
+  "QL1 のブックマークを読み込めませんでした。": "Could not read the QL1 bookmarks.",
+  "42Channel（掲示板）の書き込み": "A post on 42Channel (the board)",
+  "42Channel のトピック「{title}」": "42Channel topic “{title}”",
+  "42Channel「{title}」へのコメント": "Comment on 42Channel “{title}”",
+  "42Channel で開く": "Open on 42Channel",
+  "42 側には、42GRAM の投稿と 42Channel（掲示板）の書き込みの両方が出ます。42Channel の書き込みには「42Channel」の印が付きます。": "The 42 side shows both 42GRAM's posts and 42Channel's (the board's). 42Channel's carry a “42Channel” mark."
 };

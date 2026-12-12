@@ -64,3 +64,7 @@ a.follow-count:hover { text-decoration: underline; }
 .cg-open { white-space: nowrap; }
 .cg-bookmarks-note { margin: 4px 24px 8px; }
 .cg-gone { padding: 12px 24px; border-bottom: 1px solid var(--line); }
+
+/* 42Channel (掲示板) posts (2026-12-12). */
+.cg-board { background: var(--tint); color: var(--tint-ink); }
+.cg-board-ref { font-weight: 600; }

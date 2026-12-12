@@ -4,8 +4,9 @@ CAWGRAM は、42GRAM と QL1 にある CAW の投稿を、1つのタイムライ
 見るだけで、ウォレットの接続も署名もしません。公開の住所は https://cawgram.pages.dev です（2026-11-15 決定）。
 
 42 側は、本番までは **42 Chain Testnet（421018001）の 42GRAM** を出します（2026-12-12。それまでは
-古い試験の CAW NAME TEST／testCAW、names-v4 を出していました）。42Channel（掲示板）の書き込み
-（space のある投稿と、その返信）は出しません。どのネットワークを読むかは、画面の HTML の
+古い試験の CAW NAME TEST／testCAW、names-v4 を出していました）。42Channel（掲示板）の書き込みも
+出します（2026-12-12。それまでは出していませんでした）。トピックとそのコメントには「42Channel」の印と、トピックの名前を付け、
+右下のリンクは 42Channel のページ（`<サイト>bbs/#/t/<短い ID>`・`#/r/<短い ID>`）を開きます。ホームの「42Channel」タブで、掲示板の書き込みだけを見られます。どのネットワークを読むかは、画面の HTML の
 `data-id-state`（Indexer の住所）と `data-id-chain`（チェーン ID）で決まり、画面の「42 Chain Testnet」
 「42Testnet」などの言葉と「記録」のリンク先（testnet-scan）も、`data-id-chain` に合わせて変わります
 （`web/src/cawgram-data.mjs` の `ID_NETWORKS`）。

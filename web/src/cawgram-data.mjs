@@ -2,7 +2,8 @@
 // CAWGRAM: what the screen shows, worked out from the two readers.
 //   ID  — a 42GRAM Indexer's idgram-state: the 42 Chain Testnet now (421018001), the
 //         42 Chain itself (421018) from production day. Which one is set in the page's
-//         HTML (data-id-chain); 42Channel's posts (a CAWDBP space) are left out.
+//         HTML (data-id-chain). 42Channel's topics and comments (CAWDBP space "42gram.bbs")
+//         are shown too since 2026-12-12, marked (item.board).
 //   QL1 — CAWGRAM's QL1 reader (indexer/ql1/worker): /api/ql1/feed and friends
 // Both become the same item shape, so one timeline can hold both:
 //   { chain: 'ID' | 'QL1', key, kind: 'post' | 'reply' | 'quote' | 'recaw', time (unix seconds),
@@ -10,6 +11,8 @@
 //     edited, target (a recaw's post) }
 // Pure: no DOM, no fetch. Words go through T (i18n/index.mjs: Japanese outside a page).
 import { T } from './i18n/index.mjs';
+import { BBS_SPACE, parseTopicText } from './bbs-data.mjs';
+import { shortPostId } from './short-id.mjs';
 import { summarizeSocial } from './social.mjs';
 import { matchesSearch, searchTerms } from './search.mjs';
 
@@ -84,31 +87,38 @@ function tokenOf(ref) {
 
 /**
  * Each post's place: the CAWDBP space of the post its reply chain starts from (as
- * bbs-data.mjs spacesOf and the Indexer's page-views.mjs read it). 42GRAM's own posts
- * have none; 42Channel's are in "42gram.bbs". Post id (lowercase) -> space or null.
+ * bbs-data.mjs spacesOf and the Indexer's page-views.mjs read it), and that first post.
+ * 42GRAM's own posts have none; 42Channel's are in "42gram.bbs". Post id (lowercase) ->
+ * { space or null, root: the id its chain starts from }.
  */
 function placesOf(posts) {
   const byId = new Map(posts.map((p) => [lower(p.postId), p]));
   const place = new Map();
   for (const id of byId.keys()) {
     const trail = [];
-    let at = byId.get(id), space = null;
+    let at = byId.get(id), found = { space: null, root: null };
     for (let step = 0; at && step < 4096; step++) {
       const here = lower(at.postId);
-      if (place.has(here)) { space = place.get(here); break; }
+      if (place.has(here)) { found = place.get(here); break; }
       trail.push(here);
-      if (!at.replyTo) { space = typeof at.space === 'string' && at.space ? at.space : null; break; }
+      if (!at.replyTo) { found = { space: typeof at.space === 'string' && at.space ? at.space : null, root: here }; break; }
       at = byId.get(lower(at.replyTo)) || null;
     }
-    for (const here of trail) place.set(here, space);
+    for (const here of trail) place.set(here, found);
   }
   return place;
+}
+/** A 42Channel post's page on the board (<site>bbs/#/t/<short> for a topic, #/r/<short> for a comment). */
+export function boardUrl(site, item) {
+  if (!item?.board || !/^0x[0-9a-f]{64}$/.test(item.id ?? '')) return null;
+  return new URL('bbs/', site).href + (item.board.kind === 'topic' ? '#/t/' : '#/r/') + shortPostId(item.id);
 }
 
 /**
  * The ID side from idgram-state. Throws when the answer is not the expected network's
- * (another chain, another shape), so nothing unchecked reaches the screen. Only 42GRAM's
- * timeline is shown: posts in a space (42Channel's topics and comments) are left out.
+ * (another chain, another shape), so nothing unchecked reaches the screen. 42Channel's
+ * topics and comments are shown with the rest (2026-12-12), each with item.board:
+ * { kind: 'topic' | 'comment', topicKey, title } (and item.place for another space).
  * CAWGRAM shows the CAWDBP record (2026-12-12): a post deleted on 42GRAM stays, marked
  * deleted (its words shown only when asked); counts and search take live posts only.
  */
@@ -127,7 +137,7 @@ export function idModel(state, { chainId = 421018 } = {}) {
   const social = summarizeSocial(snap);
   const valid = snap.posts.filter((p) => p && typeof p.postId === 'string');
   const places = placesOf(valid);
-  const shown = valid.filter((p) => !places.get(lower(p.postId)));
+  const shown = valid;
   const live = shown.filter((p) => !p.deleted);
   const byId = new Map(shown.map((p) => [lower(p.postId), p]));
   const replies = new Map();
@@ -142,10 +152,20 @@ export function idModel(state, { chainId = 421018 } = {}) {
     if (hi[0] === lo[0]) return lo[1];
     return Math.round(lo[1] + ((block - lo[0]) * (hi[1] - lo[1])) / (hi[0] - lo[0]));
   };
+  // 42Channel: a topic is the first post of a chain in its space; the rest of the chain are its comments.
+  const boardOf = (id) => {
+    const where = places.get(id);
+    if (!where?.space) return { board: null, place: null };
+    if (where.space !== BBS_SPACE) return { board: null, place: where.space };
+    const topic = byId.get(where.root);
+    return { board: { kind: where.root === id ? 'topic' : 'comment', topicKey: 'ID:' + where.root,
+      title: topic ? parseTopicText(topic.text).title : null }, place: BBS_SPACE };
+  };
   const postItem = (p) => {
     const id = lower(p.postId);
     const anchor = created.get(id);
     return {
+      ...boardOf(id),
       chain: 'ID', key: 'ID:' + id, id, kind: p.replyTo ? 'reply' : 'post', time: Number(p.anchoredAt),
       seq: seqOf(anchor?.position), author: author(p.accountRef), text: String(p.text ?? ''),
       parentKey: p.replyTo ? 'ID:' + lower(p.replyTo) : null,
@@ -311,6 +331,8 @@ export function bookmarkKey(key) {
  */
 export function mergeTimeline({ id = [], ql1 = [], ql1More = false, tab = 'all' }) {
   if (tab === 'ID') return { items: sortItems(id), more: false };
+  // 42Channel: the board's topics and comments (and ReCAWs of them) on the 42 side.
+  if (tab === 'BBS') return { items: sortItems(id.filter((x) => (x.kind === 'recaw' ? x.target : x).board)), more: false };
   if (tab === 'QL1') return { items: sortItems(ql1), more: ql1More };
   const floor = ql1More && ql1.length ? Math.min(...ql1.map((x) => x.time)) : -Infinity;
   return { items: sortItems([...ql1, ...id.filter((x) => x.time >= floor)]), more: ql1More };

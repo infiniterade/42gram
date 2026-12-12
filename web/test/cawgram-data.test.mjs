@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptCards, bookmarkKey, cardKey, cardRequests, gramPostUrl, handle, historyModel, idModel, idNetwork, linkParts, nftUrl, ql1Accounts, socialFiPostUrl, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
+import { shortPostId } from '../src/short-id.mjs';
+import { acceptCards, boardUrl, bookmarkKey, cardKey, cardRequests, gramPostUrl, handle, historyModel, idModel, idNetwork, linkParts, nftUrl, ql1Accounts, socialFiPostUrl, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
 
 const ref = (n) => 'cawdbp:eip155:421018:0x2c18e5b70723c345e02ab5937f8cf75d54dae556:' + n;
 const pid = (n) => '0x' + String(n).padStart(64, '0');
@@ -76,23 +77,36 @@ test('ID: an answer that is not the expected 42 network is refused', () => {
   assert.throws(() => idModel(idState(), { chainId: 1 }), /ID_NETWORK_UNKNOWN/);
 });
 
-test('ID: the 42 Chain Testnet (2026-12-12), and only 42GRAM\'s posts (not 42Channel\'s)', () => {
+test('ID: the 42 Chain Testnet (2026-12-12), and 42Channel\'s topics and comments, marked', () => {
   const state = idState();
   state.profile = { chainId: 421018001 };
   const at = 1763000500;
   state.snapshot.posts.push(
     // a 42Channel topic, a comment on it, and a reply to that comment (no space of its own)
-    { postId: pid(10), accountRef: ref(1), text: 'topic', media: [], deleted: false, anchoredAt: String(at), blockNumber: 450, space: '42gram.bbs' },
+    { postId: pid(10), accountRef: ref(1), text: '\n雑談スレ\n本文です', media: [], deleted: false, anchoredAt: String(at), blockNumber: 450, space: '42gram.bbs' },
     { postId: pid(11), accountRef: ref(2), text: 'comment', media: [], deleted: false, anchoredAt: String(at + 1), blockNumber: 451, replyTo: pid(10), space: '42gram.bbs' },
-    { postId: pid(12), accountRef: ref(1), text: 'reply', media: [], deleted: false, anchoredAt: String(at + 2), blockNumber: 452, replyTo: pid(11) });
+    { postId: pid(12), accountRef: ref(1), text: 'reply', media: [], deleted: false, anchoredAt: String(at + 2), blockNumber: 452, replyTo: pid(11) },
+    { postId: pid(13), accountRef: ref(1), text: 'elsewhere', media: [], deleted: false, anchoredAt: String(at + 3), blockNumber: 453, space: 'other.place' });
   state.snapshot.recaws.push({ postId: pid(10), accountRef: ref(2), position: [460, 0, 0] });
   const m = idModel(state, { chainId: 421018001 });
   assert.equal(m.network.label, '42 Chain Testnet');
   assert.equal(m.network.explorer, 'https://testnet-scan.infinitedrive.xyz');
-  assert.ok(!m.items.some((x) => [pid(10), pid(11), pid(12)].includes(x.target?.id ?? x.id)), '42Channel stays on 42Channel');
-  assert.equal(m.items.length, 7, 'the same 42GRAM items as before');
-  assert.deepEqual(m.search('topic'), []);
-  assert.equal(m.nameInfo('alice').posts, 1);
+  const topic = m.post('ID:' + pid(10)), comment = m.post('ID:' + pid(11)), reply = m.post('ID:' + pid(12));
+  assert.deepEqual(topic.board, { kind: 'topic', topicKey: 'ID:' + pid(10), title: '雑談スレ' });
+  assert.deepEqual(comment.board, { kind: 'comment', topicKey: 'ID:' + pid(10), title: '雑談スレ' });
+  assert.equal(reply.board.kind, 'comment', 'a reply under a comment is in the topic too');
+  assert.equal(m.post('ID:' + pid(13)).board, null);
+  assert.equal(m.post('ID:' + pid(13)).place, 'other.place');
+  assert.equal(m.post('ID:' + pid(1)).board, null, '42GRAM\'s own posts have no board');
+  assert.equal(topic.counts.replies, 1);
+  assert.ok(m.items.some((x) => x.kind === 'recaw' && x.target.key === topic.key));
+  assert.deepEqual(m.search('雑談').map((x) => x.key), [topic.key]);
+  assert.equal(boardUrl('https://42g-testnet.pages.dev/', topic), 'https://42g-testnet.pages.dev/bbs/#/t/' + shortPostId(pid(10)));
+  assert.equal(boardUrl('https://42g-testnet.pages.dev/', comment), 'https://42g-testnet.pages.dev/bbs/#/r/' + shortPostId(pid(11)));
+  assert.equal(boardUrl('https://42g-testnet.pages.dev/', m.post('ID:' + pid(1))), null);
+  // The 42Channel tab: only the board's posts (and ReCAWs of them).
+  const tab = mergeTimeline({ id: m.items, tab: 'BBS' }).items;
+  assert.ok(tab.length >= 4 && tab.every((x) => (x.kind === 'recaw' ? x.target : x).board));
 });
 
 test('ID networks: the page names one of the two', () => {
