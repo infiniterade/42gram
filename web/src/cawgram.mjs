@@ -7,23 +7,52 @@
 //   #/post/QL1/<seq>   a QL1 post and its replies
 //   #/post/ID/<postId> an ID post and its replies
 //   #/u/<name>@<chain> a name's page
+//   #/settings         設定 (2026-12-12, as 42GRAM's): 表示言語, タイムゾーン, 文字の大きさ, 配色,
+//                      翻訳する言語, 自動で翻訳する. Kept in this browser only (this site's own storage,
+//                      apart from 42GRAM's).
 import './public.css';
 import './cawgram.css';
-import './theme.mjs';
+import { THEMES, TEXT_SIZES, currentTextSize, currentTheme, setTextSize, setTheme } from './theme.mjs';
 import { decorateNav } from './shell.mjs';
 import { icon } from './icons.mjs';
 import { makeCardOpenable } from './conversation.mjs';
+import { LANGUAGES, PREFERENCES_KEY, T, captureStaticText, language, locale } from './i18n/index.mjs';
+import { TIME_ZONES, createPreferences, formatFullTime } from './preferences.mjs';
+import { createPostTranslation } from './post-translation.mjs';
 import { EXPLORERS, acceptCards, cardKey, cardRequests, handle, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
 
 const root = document.documentElement;
+// The words written in the page's HTML, in the chosen 表示言語 (i18n/index.mjs), before anything is drawn.
+captureStaticText().apply();
 const ID_STATE = root.dataset.idState;
 const ID_NET = idNetwork(root.dataset.idChain);
-// The words in the HTML that name the 42 side follow the network the page was built for.
-for (const node of document.querySelectorAll('[data-id-label]')) node.textContent = ID_NET.label;
-for (const node of document.querySelectorAll('[data-id-tab]')) node.textContent = ID_NET.tab;
-for (const node of document.querySelectorAll('a[data-id-site]')) node.href = ID_NET.site;
+const NET = { network: ID_NET.label };
+const QL1_APP = 'https://ql1-infinite42-guppy-histoire.github.io/caw-social-ql1/';
+const QL1_SOURCE = 'https://github.com/QL1-Infinite42-Guppy-Histoire/caw-social-ql1';
+/** A sentence with one {link} in it, as text and a link that opens elsewhere. */
+function withLink(sentence, href, text) {
+  const [before, after = ''] = sentence.split('{link}');
+  const a = document.createElement('a');
+  a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = text;
+  return [document.createTextNode(before), a, document.createTextNode(after)];
+}
+// The words that name the 42 side follow the network the page was built for (data-id-chain).
+const NET_TEXT = {
+  tagline: () => T('42GRAM（{network}）と QL1 の CAW を見る（見るだけ）', NET),
+  chip: () => ID_NET.tab + ' · QL1',
+  tab: () => ID_NET.tab,
+  lead: () => T('42GRAM（{network}）と QL1 にある CAW の投稿を、新しい順に1つのタイムラインに並べます。見るだけの画面で、ウォレットの接続も署名もしません。', NET),
+  'write-ql1': () => withLink(T('QL1 で書くには {link} を使います。'), QL1_APP, 'CAW SocialFi (QL1)'),
+  'write-42': () => withLink(T('{network} で書くには {link} を使います。', NET), ID_NET.site, '42GRAM'),
+  sources: () => T('{network} は 42GRAM の Indexer、QL1 は CAWGRAM の QL1 Indexer が、チェーンの記録を読んでいます。', NET),
+  'ql1-credit': () => withLink(T('QL1 の記録の読み方は、コミュニティの {link} の解析を参考にしました。'), QL1_SOURCE, 'CAW SocialFi (MIT)')
+};
+for (const node of document.querySelectorAll('[data-net-text]')) {
+  const made = NET_TEXT[node.dataset.netText]?.();
+  if (Array.isArray(made)) node.replaceChildren(...made); else if (made) node.textContent = made;
+}
 for (const node of document.querySelectorAll('[data-testnet-only]')) node.hidden = !ID_NET.testnet;
-document.title = 'CAWGRAM｜42GRAM（' + ID_NET.label + '）と QL1 の CAW を見る';
+document.title = T('CAWGRAM｜42GRAM（{network}）と QL1 の CAW を見る', NET);
 const QL1 = root.dataset.ql1;
 const $ = (id) => document.getElementById(id);
 const feed = $('feed');
@@ -34,6 +63,17 @@ const PAGE = 30;
 // the QL1 reader's cards), next to where each reads its records.
 const CARDS = { ID: new URL('cards', ID_STATE).href, QL1: QL1 + 'cards' };
 const CARD_PARAM = { ID: 'accounts', QL1: 'ids' };
+
+// 設定 (preferences.mjs): read fresh each time, so a change made by the translation part (or in
+// another tab) is never written back over.
+let storage = null;
+try { storage = window.localStorage; } catch { /* the defaults, for this visit */ }
+const prefs = () => createPreferences(storage);
+let timeZone = prefs().timeZone;
+const timeOf = (seconds) => relativeTime(seconds, Date.now(), { timeZone, locale: locale() });
+// 翻訳: the same engines and choices as 42GRAM (post-translation.mjs): the browser's own translation,
+// Bergamot in the page when the build ships it (data-bergamot), no translation server.
+const translation = createPostTranslation({ bergamotUrl: root.dataset.bergamot || null, serviceUrl: null, onRedraw: () => redraw() });
 
 const state = {
   id: null, idError: null,
@@ -72,7 +112,7 @@ const ql1 = (path) => getJson(QL1 + path);
 // ---------- loading ----------
 async function loadId() {
   try { state.id = idModel(await getJson(ID_STATE), { chainId: ID_NET.chainId }); state.idError = null; }
-  catch { state.idError = ID_NET.label + ' の記録を読み込めませんでした。'; }
+  catch { state.idError = T('{network} の記録を読み込めませんでした。', NET); }
 }
 async function loadQl1Status() {
   try { state.ql1.status = await ql1('status'); } catch { state.ql1.status = null; }
@@ -88,7 +128,7 @@ async function loadQl1Page(reset = false) {
     state.ql1.next = Number.isSafeInteger(page.next) ? page.next : null;
     state.ql1.done = state.ql1.next == null;
     state.ql1.error = null;
-  } catch { state.ql1.error = 'QL1 の記録を読み込めませんでした。'; state.ql1.done = true; }
+  } catch { state.ql1.error = T('QL1 の記録を読み込めませんでした。'); state.ql1.done = true; }
 }
 
 // ---------- drawing ----------
@@ -108,7 +148,7 @@ function setPicture(box, image, author) {
     box.replaceChildren((author?.name || '?').slice(0, 1).toUpperCase());
   });
   box.classList.add('tile-img');
-  box.title = (author?.chain === 'QL1' ? 'CawName' : 'CAW NAME') + ' の NFT の絵';
+  box.title = T('{kind} の NFT の絵', { kind: author?.chain === 'QL1' ? 'CawName' : 'CAW NAME' });
   box.replaceChildren(img);
 }
 function iconBox(author, cls = 'tile') {
@@ -173,7 +213,7 @@ function count(name, label, n) {
 }
 function badge(chain) {
   const b = el('span', 'cg-chain cg-chain-' + chain.toLowerCase(), chain === 'ID' ? ID_NET.badge : chain);
-  b.title = chain === 'ID' ? ID_NET.label + ' の投稿' : 'QL1 の投稿';
+  b.title = chain === 'ID' ? T('{network} の投稿', NET) : T('QL1 の投稿');
   return b;
 }
 function card(item, { focus = false } = {}) {
@@ -184,7 +224,7 @@ function card(item, { focus = false } = {}) {
   else makeCardOpenable(article, () => { location.hash = postHref(post); });
   if (item.kind === 'recaw') {
     const ctx = el('p', 'post-context recaw-ref');
-    ctx.append(icon('recaw'), el('span', '', handle(item.author) + ' がReCAWしました'));
+    ctx.append(icon('recaw'), el('span', '', T('{name} がReCAWしました', { name: handle(item.author) })));
     article.append(ctx);
   }
   article.append(tile(post.author));
@@ -192,24 +232,27 @@ function card(item, { focus = false } = {}) {
   const head = el('div', 'post-head');
   const href = nameHref(post.author);
   head.append(href ? link(href, 'post-name', handle(post.author)) : el('span', 'post-name', handle(post.author)), badge(post.chain));
-  const time = el('span', 'post-time', relativeTime(post.time) + (post.edited ? '（編集済み）' : ''));
-  time.title = 'チェーンに記録された日時：' + new Date(post.time * 1000).toLocaleString('ja-JP');
+  const time = el('span', 'post-time', timeOf(post.time) + (post.edited ? T('（編集済み）') : ''));
+  time.title = T('チェーンに記録された日時：{time}', { time: formatFullTime(post.time, { language: language(), timeZone }) });
   head.append(time);
   main.append(head);
   if (post.parentKey) {
     const ref = el('p', 'reply-ref');
-    ref.append(link(parentHref(post.parentKey), '', post.kind === 'quote' ? '引用元の投稿' : '返信先の投稿'));
+    ref.append(link(parentHref(post.parentKey), '', post.kind === 'quote' ? T('引用元の投稿') : T('返信先の投稿')));
     main.append(ref);
   } else if (post.kind === 'reply' || post.kind === 'quote') {
-    main.append(el('p', 'reply-ref', post.kind === 'quote' ? '引用（元の投稿は見つかりません）' : '返信（元の投稿は見つかりません）'));
+    main.append(el('p', 'reply-ref', post.kind === 'quote' ? T('引用（元の投稿は見つかりません）') : T('返信（元の投稿は見つかりません）')));
   }
-  main.append(textWithLinks(post.text));
-  if (post.media) main.append(el('p', 'cg-note', '画像 ' + post.media + ' 枚（この画面では表示しません）'));
+  // The words, with 「翻訳する」 under them when they are in another language than 翻訳する言語.
+  let words;
+  try { words = translation.block(post.key, post.text, textWithLinks); } catch { words = textWithLinks(post.text); }
+  main.append(words);
+  if (post.media) main.append(el('p', 'cg-note', T('画像 {n} 枚（この画面では表示しません）', { n: post.media })));
   const actions = el('div', 'post-actions');
-  actions.append(count('reply', '返信', post.counts.replies), count('like', 'いいね', post.counts.likes), count('recaw', 'ReCAW', post.counts.recaws));
+  actions.append(count('reply', T('返信'), post.counts.replies), count('like', T('いいね'), post.counts.likes), count('recaw', 'ReCAW', post.counts.recaws));
   if (post.tx) {
-    const rec = link((post.chain === 'ID' ? ID_NET.explorer : EXPLORERS[post.chain]) + '/tx/' + post.tx, 'act act-text act-quiet', '記録', true);
-    rec.title = 'チェーンの記録を開く';
+    const rec = link((post.chain === 'ID' ? ID_NET.explorer : EXPLORERS[post.chain]) + '/tx/' + post.tx, 'act act-text act-quiet', T('記録'), true);
+    rec.title = T('チェーンの記録を開く');
     actions.append(rec);
   }
   main.append(actions);
@@ -217,19 +260,22 @@ function card(item, { focus = false } = {}) {
   return article;
 }
 function showItems(items, emptyText) {
-  feed.replaceChildren(...items.map((x) => card(x)));
+  // The one notice when 自動で翻訳する waits for translation data to be read (empty otherwise).
+  const offer = translation.available ? [translation.offerNode()] : [];
+  feed.replaceChildren(...offer, ...items.map((x) => card(x)));
   if (!items.length) feed.append(el('p', 'empty', emptyText));
 }
 function sourcesLine(extra = '') {
   const parts = [];
   if (state.idError) parts.push(state.idError);
-  else if (state.id) parts.push(ID_NET.label + '：ブロック #' + (state.id.asOfBlock ?? '—').toLocaleString('ja-JP') + ' まで');
+  else if (state.id) parts.push(T('{network}：ブロック #{block} まで', { ...NET, block: (state.id.asOfBlock ?? '—').toLocaleString(locale()) }));
   if (state.ql1.error) parts.push(state.ql1.error);
   const s = state.ql1.status;
   if (s && s.cursor) {
-    const ago = s.updatedAt ? relativeTime(Math.floor(s.updatedAt / 1000)) : '';
-    parts.push('QL1：ブロック #' + Number(s.cursor).toLocaleString('ja-JP') + ' まで' + (ago ? '（' + (ago === 'たった今' ? 'たった今' : ago + 'に') + '更新）' : '') +
-      (s.status === 'HALTED' ? '・読み取りを止めています' : s.head && s.head - s.cursor > 100 ? '・追いついている途中です' : ''));
+    const ago = s.updatedAt ? timeOf(Math.floor(s.updatedAt / 1000)) : '';
+    parts.push(T('QL1：ブロック #{block} まで', { block: Number(s.cursor).toLocaleString(locale()) }) +
+      (ago ? (ago === T('たった今') ? T('（たった今更新）') : T('（{ago}に更新）', { ago })) : '') +
+      (s.status === 'HALTED' ? T('・読み取りを止めています') : s.head && s.head - s.cursor > 100 ? T('・追いついている途中です') : ''));
   }
   const line = $('sources');
   line.textContent = parts.join('　') + (extra ? '　' + extra : '');
@@ -240,6 +286,7 @@ function setView(view, title) {
   $('view-title').textContent = title;
   $('home-tabs').hidden = view !== 'home';
   $('search-form').hidden = view !== 'search';
+  $('sources').hidden = view === 'settings';
   for (const a of document.querySelectorAll('.rail-link[data-nav]')) {
     const on = a.dataset.nav === view;
     a.classList.toggle('current', on);
@@ -250,7 +297,7 @@ function setView(view, title) {
 // ---------- views ----------
 function renderHome() {
   const tab = state.route.tab;
-  setView('home', 'ホーム');
+  setView('home', T('ホーム'));
   for (const a of document.querySelectorAll('#home-tabs [data-tab]')) {
     const on = a.dataset.tab === tab;
     a.classList.toggle('selected', on);
@@ -258,14 +305,14 @@ function renderHome() {
   }
   $('view-top').replaceChildren();
   const { items, more } = mergeTimeline({ id: state.id?.items || [], ql1: state.ql1.items, ql1More: !state.ql1.done, tab });
-  showItems(items, 'まだ投稿がありません。');
+  showItems(items, T('まだ投稿がありません。'));
   moreBtn.hidden = !more;
   sourcesLine();
 }
 async function renderPost(chain, id) {
-  setView('post', '投稿');
+  setView('post', T('投稿'));
   moreBtn.hidden = true;
-  $('view-top').replaceChildren(link('#/', 'text-link', '← ホームへ'));
+  $('view-top').replaceChildren(link('#/', 'text-link', T('← ホームへ')));
   let post = null, replies = [];
   if (chain === 'ID' && state.id) {
     const key = 'ID:' + String(id).toLowerCase();
@@ -278,10 +325,10 @@ async function renderPost(chain, id) {
       replies = ql1Items(found.replies);
     } catch { post = null; }
   }
-  if (!post) { feed.replaceChildren(el('p', 'empty', 'この投稿は見つかりませんでした。')); sourcesLine(); return; }
+  if (!post) { feed.replaceChildren(el('p', 'empty', T('この投稿は見つかりませんでした。'))); sourcesLine(); return; }
   feed.replaceChildren(card(post, { focus: true }));
   if (replies.length) {
-    feed.append(el('h2', 'cg-section', '返信（' + replies.length + '）'));
+    feed.append(el('h2', 'cg-section', T('返信（{n}）', { n: replies.length })));
     for (const r of replies) feed.append(card(r));
   }
   sourcesLine();
@@ -301,8 +348,8 @@ async function renderName(name, chain) {
     } catch { info = null; }
   }
   if (!info) {
-    $('view-top').replaceChildren(link('#/', 'text-link', '← ホームへ'));
-    feed.replaceChildren(el('p', 'empty', 'この CAW NAME は見つかりませんでした。'));
+    $('view-top').replaceChildren(link('#/', 'text-link', T('← ホームへ')));
+    feed.replaceChildren(el('p', 'empty', T('この CAW NAME は見つかりませんでした。')));
     sourcesLine();
     return;
   }
@@ -314,25 +361,81 @@ async function renderName(name, chain) {
   head.append(who);
   const stats = el('p', 'follow-summary');
   stats.append(el('span', 'follow-count'), el('span', 'follow-count'), el('span', 'follow-count'));
-  stats.children[0].append(el('b', '', String(info.posts)), document.createTextNode(' 投稿'));
-  stats.children[1].append(el('b', '', String(info.following)), document.createTextNode(' フォロー中'));
-  stats.children[2].append(el('b', '', String(info.followers)), document.createTextNode(' フォロワー'));
+  stats.children[0].append(el('b', '', String(info.posts)), document.createTextNode(' ' + T('feed::投稿')));
+  stats.children[1].append(el('b', '', String(info.following)), document.createTextNode(' ' + T('フォロー中')));
+  stats.children[2].append(el('b', '', String(info.followers)), document.createTextNode(' ' + T('フォロワー')));
   top.append(head, stats);
-  $('view-top').replaceChildren(link('#/', 'text-link', '← ホームへ'), top);
-  showItems(items, 'まだ投稿がありません。');
-  sourcesLine(chain === 'QL1' && items.length >= 50 ? '新しい 50 件を表示しています。' : '');
+  $('view-top').replaceChildren(link('#/', 'text-link', T('← ホームへ')), top);
+  showItems(items, T('まだ投稿がありません。'));
+  sourcesLine(chain === 'QL1' && items.length >= 50 ? T('新しい 50 件を表示しています。') : '');
 }
 async function renderSearch(query) {
-  setView('search', '検索');
+  setView('search', T('検索'));
   moreBtn.hidden = true;
   $('view-top').replaceChildren();
   $('search-input').value = query;
-  if (!query.trim()) { feed.replaceChildren(el('p', 'empty', '本文や CAW NAME を入れて探せます。\n' + ID_NET.label + ' と QL1 の両方から探します。')); sourcesLine(); return; }
+  if (!query.trim()) { feed.replaceChildren(el('p', 'empty', T('本文や CAW NAME を入れて探せます。\n{network} と QL1 の両方から探します。', NET))); sourcesLine(); return; }
   const fromId = state.id ? state.id.search(query) : [];
   let fromQl1 = [];
   try { fromQl1 = ql1Items((await ql1('search?' + new URLSearchParams({ q: query, limit: '50' }))).items); } catch { /* shown in the line below */ }
-  showItems(sortItems([...fromId, ...fromQl1]), '見つかりませんでした。');
+  showItems(sortItems([...fromId, ...fromQl1]), T('見つかりませんでした。'));
   sourcesLine();
+}
+
+// 設定: the same choices as 42GRAM's 設定 (this site keeps its own).
+function renderSettings() {
+  setView('settings', T('設定'));
+  moreBtn.hidden = true;
+  feed.replaceChildren();
+  const box = el('section', 'settings-view cg-settings');
+  box.setAttribute('aria-label', T('設定'));
+  const pick = (labelText, options, value, onChange) => {
+    const row = el('label', 'settings-row');
+    row.append(el('span', 'settings-label', labelText));
+    const select = el('select', 'settings-select');
+    for (const option of options) {
+      const node = el('option', '', option.label);
+      node.value = option.id;
+      select.append(node);
+    }
+    select.value = value;
+    select.addEventListener('change', () => onChange(select.value));
+    row.append(select);
+    return row;
+  };
+  // Every word is chosen when the page is read, so a new language reads the page again (#/settings stays).
+  box.append(pick(T('表示言語'), LANGUAGES, language(), (id) => {
+    if (id === language()) return;
+    prefs().set({ language: id });
+    location.reload();
+  }));
+  box.append(pick(T('タイムゾーン'), TIME_ZONES.map((zone) => ({ id: zone, label: zone })), timeZone, (zone) => {
+    timeZone = prefs().set({ timeZone: zone }).timeZone;
+  }));
+  // 文字の大きさ and 配色 (theme.mjs): the page changes at once.
+  const inLanguage = (list) => list.map((one) => ({ id: one.id, label: T(one.label) }));
+  box.append(pick(T('文字の大きさ'), inLanguage(TEXT_SIZES), currentTextSize(), setTextSize));
+  box.append(pick(T('配色'), inLanguage(THEMES), currentTheme(), setTheme));
+  // 翻訳する言語 and 自動で翻訳する: where posts can be translated in this browser.
+  if (translation.available) {
+    const choice = translation.settings();
+    const toRow = pick(T('翻訳する言語'), choice.options, choice.value, (code) => translation.setTarget(code || null));
+    toRow.title = T('投稿を訳す先の言語です。ボタンなどの画面の文は「表示言語」のままです。');
+    box.append(toRow);
+    const autoRow = el('label', 'settings-row');
+    autoRow.append(el('span', 'settings-label', T('自動で翻訳する')));
+    const autoBox = el('input', 'settings-check');
+    autoBox.type = 'checkbox';
+    autoBox.checked = choice.auto;
+    autoBox.addEventListener('change', () => translation.setAuto(autoBox.checked));
+    autoRow.append(autoBox);
+    autoRow.title = T('ほかの言語の投稿を、押さなくても「翻訳する言語」に訳します（機械翻訳。記録は原文のまま）。');
+    box.append(autoRow);
+  } else {
+    box.append(el('p', 'settings-note', T('このブラウザーでは、投稿の翻訳を使えません。')));
+  }
+  box.append(el('p', 'settings-note', T('言語・タイムゾーン・翻訳・文字の大きさ・配色は、このブラウザーにだけ保存されます（42GRAM の設定とは別です）。投稿の時刻は、選んだタイムゾーンで表示されます。')));
+  $('view-top').replaceChildren(box);
 }
 
 // ---------- routes ----------
@@ -343,30 +446,33 @@ function parse(hash) {
   const q = new URLSearchParams(query);
   try {
     if (!parts.length) return { view: 'home', tab: ['ID', 'QL1'].includes(q.get('tab')) ? q.get('tab') : 'all' };
+    if (parts[0] === 'settings' && parts.length === 1) return { view: 'settings' };
     if (parts[0] === 'search' && parts.length === 1) return { view: 'search', query: (q.get('q') || '').slice(0, 100) };
     if (parts[0] === 'post' && parts.length === 3 && ['ID', 'QL1'].includes(parts[1])) return { view: 'post', chain: parts[1], id: decodeURIComponent(parts[2]) };
     if (parts[0] === 'u' && parts.length === 2) { const n = parseNameRoute(decodeURIComponent(parts[1])); if (n) return { view: 'name', ...n }; }
   } catch { /* a broken address goes home */ }
   return { view: 'home', tab: 'all' };
 }
+async function draw(r) {
+  if (r.view === 'post') await renderPost(r.chain, r.id);
+  else if (r.view === 'name') await renderName(r.name, r.chain);
+  else if (r.view === 'search') await renderSearch(r.query);
+  else if (r.view === 'settings') renderSettings();
+  else renderHome();
+}
 async function route() {
   const token = ++state.token;
   state.route = parse(location.hash);
-  const r = state.route;
-  const draw = async () => {
-    if (r.view === 'post') await renderPost(r.chain, r.id);
-    else if (r.view === 'name') await renderName(r.name, r.chain);
-    else if (r.view === 'search') await renderSearch(r.query);
-    else renderHome();
-  };
-  if (token === state.token) await draw();
+  if (token === state.token) await draw(state.route);
   if (location.hash && !location.hash.startsWith('#/')) return; // an in-page anchor (#about)
   window.scrollTo({ top: 0 });
 }
+/** The same view drawn again where it is (a translation became possible, 翻訳 settings changed). */
+function redraw() { draw(state.route); }
 
 async function reload() {
   $('refresh-btn').disabled = true;
-  $('sources').textContent = '読み込んでいます…';
+  $('sources').textContent = T('読み込んでいます…');
   await Promise.all([loadId(), loadQl1Status(), loadQl1Page(true)]);
   $('refresh-btn').disabled = false;
   await route();
@@ -383,5 +489,12 @@ $('search-form').addEventListener('submit', (event) => {
   location.hash = '#/search?' + new URLSearchParams({ q: $('search-input').value.trim() });
 });
 window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/') || !location.hash) route(); });
+// 設定 changed in another tab of this site: the translation follows, and the times.
+window.addEventListener('storage', (event) => {
+  if (event.key !== PREFERENCES_KEY) return;
+  timeZone = prefs().timeZone;
+  translation.follow();
+});
 decorateNav();
 reload();
+translation.probe();

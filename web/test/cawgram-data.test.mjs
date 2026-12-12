@@ -142,6 +142,12 @@ test('times and name addresses', () => {
   assert.equal(relativeTime(s - 7200, now), '2時間前');
   assert.match(relativeTime(s - 86400 * 3, now), /^11月1[12]日$/);
   assert.match(relativeTime(Date.UTC(2025, 4, 1) / 1000, now), /^2025年5月1日$/);
+  // 設定 → タイムゾーン: the date is read in the chosen zone (2026-12-12).
+  const lateUtc = Date.UTC(2026, 10, 10, 20, 0) / 1000; // 11/10 20:00 UTC = 11/11 05:00 in Tokyo
+  assert.equal(relativeTime(lateUtc, Date.UTC(2026, 10, 15) , { timeZone: 'Asia/Tokyo' }), '11月11日');
+  assert.equal(relativeTime(lateUtc, Date.UTC(2026, 10, 15), { timeZone: 'America/New_York' }), '11月10日');
+  assert.equal(relativeTime(lateUtc, Date.UTC(2026, 10, 15), { timeZone: 'UTC', locale: 'en-US' }), 'Nov 10');
+  assert.equal(relativeTime(Date.UTC(2025, 4, 1, 12) / 1000, Date.UTC(2026, 10, 15), { timeZone: 'UTC', locale: 'en-US' }), 'May 1, 2025');
   assert.deepEqual(parseNameRoute('neptune@QL1'), { name: 'neptune', chain: 'QL1' });
   assert.deepEqual(parseNameRoute('@alice@ID'), { name: 'alice', chain: 'ID' });
   assert.deepEqual(parseNameRoute('@alice@42Chain'), { name: 'alice', chain: 'ID' }, 'what CAWGRAM shows is also a link');

@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite';
 import { copyFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { BERGAMOT_DIR, bergamotReady, copyBergamot } from './scripts/bergamot-files.mjs';
 
 // CAWGRAM for https://cawgram.pages.dev (its own Pages project): cawgram.html,
 // read only. It reads from a 42GRAM Indexer and CAWGRAM's QL1 reader, both
@@ -33,6 +34,10 @@ if (production && (!/^https:\/\/\S+$/.test(production) || production.includes('_
 const use = local ? { idState: local[0], idChain: process.env.CAWGRAM_ID_CHAIN || PROD.idChain, ql1: local[1] }
   : production ? { idState: production, idChain: '421018', ql1: PROD.ql1 } : PROD;
 const OUT = resolve(local ? 'dist-cawgram-local' : 'dist-cawgram');
+// 設定 → 翻訳 (2026-12-12): when web/bergamot/ is complete (npm run bergamot:fetch), it is copied
+// next to the page (/bergamot/) as for 42GRAM, the page is told where (data-bergamot) and the CSP
+// lets it run WebAssembly. Without it, posts are translated where the browser can (desktop Chrome).
+const BERGAMOT = bergamotReady();
 const origin = (url) => new URL(url).origin;
 
 function replaceOnce(html, from, to) {
@@ -45,7 +50,7 @@ const cawgramPage = {
     order: 'pre',
     handler(html) {
       html = replaceOnce(html, 'data-id-state="' + PROD.idState + '"', 'data-id-state="' + use.idState + '"');
-      html = replaceOnce(html, 'data-id-chain="' + PROD.idChain + '"', 'data-id-chain="' + use.idChain + '"');
+      html = replaceOnce(html, 'data-id-chain="' + PROD.idChain + '"', 'data-id-chain="' + use.idChain + '"' + (BERGAMOT ? ' data-bergamot="/bergamot/"' : ''));
       return replaceOnce(html, 'data-ql1="' + PROD.ql1 + '"', 'data-ql1="' + use.ql1 + '"');
     }
   },
@@ -54,9 +59,10 @@ const cawgramPage = {
     // CAWGRAM's own favicon: the round CAW logo (the CAW community's, not under this repository's
     // licenses: NOTICE), 2026-12-12. 42GRAM and 42Channel keep the 42 one.
     copyFileSync(resolve('public/cawgram-favicon.png'), resolve(OUT, 'favicon.png'));
+    if (BERGAMOT) copyBergamot(BERGAMOT_DIR, resolve(OUT, 'bergamot'));
     // Cloudflare Pages headers: the page talks only to itself and the two readers.
     writeFileSync(resolve(OUT, '_headers'), ['/*',
-      "  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
+      "  Content-Security-Policy: default-src 'self'; script-src 'self'" + (BERGAMOT ? " 'wasm-unsafe-eval'" : '') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
         `connect-src 'self' ${origin(use.idState)} ${origin(use.ql1)}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       '  X-Content-Type-Options: nosniff',
       '  Referrer-Policy: no-referrer',

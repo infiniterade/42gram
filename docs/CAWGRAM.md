@@ -18,6 +18,23 @@ CAWGRAM は、42GRAM と QL1 にある CAW の投稿を、1つのタイムライ
 受け取るのは data: の SVG／PNG だけで、`<img>` で出します（SVG の中のスクリプトは動きません）。
 読めるまで・読めないときは、これまでどおり頭文字のアイコンです。
 
+## 設定（2026-12-12）
+
+42GRAM の設定と同じ項目を、CAWGRAM の「設定」（`#/settings`）に置きました。
+
+| 項目 | 中身 |
+| --- | --- |
+| 表示言語 | 日本語・English。画面の文は `T()`（`web/src/i18n/`、42GRAM と同じ英語の辞書）。選ぶとページを読み直す |
+| タイムゾーン | 投稿の日付（1 日より前）と、時刻の吹き出しをその地域の時刻で出す |
+| 文字の大きさ・配色 | `theme.mjs`（42GRAM と同じ）。左の「からし／青／夜」とつながっている |
+| 翻訳する言語・自動で翻訳する | `post-translation.mjs`（42GRAM と同じ）。投稿の下に「翻訳する」。パソコンの Chrome の翻訳か、Bergamot（ブラウザーの中の翻訳）で訳す。翻訳サーバーは使わない |
+
+- 保存先は、このブラウザーの CAWGRAM の場所だけです（`idgram.preferences.v1` など。42GRAM とは別のサイトなので、42GRAM の設定とは別）。
+- 何も選んでいないときの表示言語は、ブラウザーの言語です（42GRAM と同じ）。
+- Bergamot：`web/bergamot/` がそろっていれば（`npm run bergamot:fetch`）、`npm run build:cawgram` が `dist-cawgram/bergamot/` に写し、
+  ページに `data-bergamot="/bergamot/"`、CSP に `'wasm-unsafe-eval'` を足します。ないときは、Chrome の翻訳がある所だけで訳せます。
+  初めて置くときは、翻訳データ（約 350MB）の分だけアップロードに時間がかかります。
+
 ## 部品
 
 | 部品 | 場所 | 役目 |

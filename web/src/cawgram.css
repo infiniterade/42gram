@@ -29,3 +29,10 @@ a.act { text-decoration: none; }
 
 /* The name page's icon keeps its square (the CAW NAME picture, 2026-12-12): .profile-top > div would stretch it. */
 .cg-name .profile-top > .tile { flex: 0 0 60px; }
+
+/* 設定 (2026-12-12, as 42GRAM's; local.css is not loaded here). */
+.cg-settings { display: grid; gap: 14px; margin: 8px 24px 24px; max-width: 560px; }
+.cg-settings .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cg-settings .settings-label { font-weight: 600; }
+.cg-settings .settings-select { max-width: 60%; padding: 6px 8px; font: inherit; }
+.cg-settings .settings-note { opacity: 0.75; font-size: 0.9em; line-height: 1.6; margin: 0; }

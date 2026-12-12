@@ -3,7 +3,9 @@
 // every T('…') in the modules the page loads, the words of production.html
 // (and what vite.production.config.mjs puts into it), and the few texts kept
 // in constants and passed to T() by name. 42GRAM BBS (bbs.html, /bbs/ on the
-// same site) shares the language choice, so its modules are read too.
+// same site) shares the language choice, so its modules are read too. CAWGRAM (cawgram.html,
+// its own site) follows its own choice in the same words since 2026-12-12: its modules and the
+// words of cawgram.html are read as well.
 //
 //   node scripts/i18n-keys.mjs            the keys, one JSON string per line
 //   node scripts/i18n-keys.mjs --missing en  keys src/i18n/en.mjs lacks
@@ -89,14 +91,18 @@ function pageHtml() {
 }
 
 const BBS_ENTRIES = ['src/bbs-entry.mjs', 'src/bbs-demo.mjs', 'src/bbs-chain.mjs'];
+// CAWGRAM: its entry, and the screen it loads with import().
+const CAWGRAM_ENTRIES = ['src/cawgram-entry.mjs', 'src/cawgram.mjs'];
 
 export function allKeys() {
   const keys = new Set();
   const files = new Set([...pageModules(), ...pageModules(join(WEB, 'src/production-entry.mjs')),
     // 42GRAM BBS: its entry, and the two it loads with import() (the demo and the chain).
-    ...BBS_ENTRIES.flatMap((entry) => pageModules(join(WEB, entry)))]);
+    ...BBS_ENTRIES.flatMap((entry) => pageModules(join(WEB, entry))),
+    ...CAWGRAM_ENTRIES.flatMap((entry) => pageModules(join(WEB, entry)))]);
   for (const file of files) for (const key of codeKeys(readFileSync(file, 'utf8'))) keys.add(key);
   for (const key of htmlKeys(pageHtml())) keys.add(key);
+  for (const key of htmlKeys(readFileSync(join(WEB, 'cawgram.html'), 'utf8'))) keys.add(key);
   for (const key of [...namedKeys(), ...labelKeys()]) keys.add(key);
   return [...keys];
 }

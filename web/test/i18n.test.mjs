@@ -123,13 +123,14 @@ test('main: words are chosen when the page is read; a new language reads the pag
   assert.match(read('../src/i18n/index.mjs'), /let current = pageTranslates\(\) \? startLanguage\(\) : SOURCE_LANGUAGE;/);
 });
 
-test('only pages marked data-i18n follow the choice; CAWGRAM and the demo stay Japanese', async () => {
+test('only pages marked data-i18n follow the choice (CAWGRAM too since 2026-12-12); the demo stays Japanese', async () => {
   const { pageTranslates } = await import('../src/i18n/index.mjs');
   assert.equal(pageTranslates({ documentElement: { hasAttribute: (name) => name === 'data-i18n' } }), true);
   assert.equal(pageTranslates({ documentElement: { hasAttribute: () => false } }), false);
   assert.equal(pageTranslates(undefined), false);
   for (const page of ['production.html', 'local.html', 'mainnet.html']) assert.match(read('../' + page), /<html [^>]*\bdata-i18n>/, page);
-  for (const page of ['cawgram.html', 'index.html', 'buy.html']) assert.doesNotMatch(read('../' + page), /data-i18n/, page);
+  assert.match(read('../cawgram.html'), /<html [^>]*\bdata-i18n\b/, 'cawgram.html');
+  for (const page of ['index.html', 'buy.html']) assert.doesNotMatch(read('../' + page), /data-i18n/, page);
 });
 
 // A very small stand-in for the page, enough for captureStaticText.

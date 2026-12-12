@@ -8,7 +8,8 @@
 //   { chain: 'ID' | 'QL1', key, kind: 'post' | 'reply' | 'quote' | 'recaw', time (unix seconds),
 //     seq (order within a second), author: { chain, id, name }, text, parentKey, counts, tx, media,
 //     edited, target (a recaw's post) }
-// Pure: no DOM, no fetch.
+// Pure: no DOM, no fetch. Words go through T (i18n/index.mjs: Japanese outside a page).
+import { T } from './i18n/index.mjs';
 import { summarizeSocial } from './social.mjs';
 import { matchesSearch, searchTerms } from './search.mjs';
 
@@ -258,13 +259,19 @@ export function linkParts(text) {
   return out;
 }
 
-/** 「たった今」「5分前」「3時間前」「11月14日」「2025年5月1日」. */
-export function relativeTime(seconds, now = Date.now()) {
+/**
+ * 「たった今」「5分前」「3時間前」, then the date in the chosen time zone (設定 → タイムゾーン):
+ * 「11月14日」, with the year when it is not this year there 「2025年5月1日」 (English: "Nov 14",
+ * "May 1, 2025"). The words follow 表示言語 (T); `locale` writes the date.
+ */
+export function relativeTime(seconds, now = Date.now(), { timeZone = 'Asia/Tokyo', locale = 'ja-JP' } = {}) {
   const diff = Math.max(0, Math.floor(now / 1000) - seconds);
-  if (diff < 60) return 'たった今';
-  if (diff < 3600) return Math.floor(diff / 60) + '分前';
-  if (diff < 86400) return Math.floor(diff / 3600) + '時間前';
+  if (diff < 60) return T('たった今');
+  if (diff < 3600) return T('{n}分前', { n: Math.floor(diff / 60) });
+  if (diff < 86400) return T('{n}時間前', { n: Math.floor(diff / 3600) });
   const at = new Date(seconds * 1000);
-  const sameYear = at.getFullYear() === new Date(now).getFullYear();
-  return (sameYear ? '' : at.getFullYear() + '年') + (at.getMonth() + 1) + '月' + at.getDate() + '日';
+  const yearOf = (date) => new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric' }).format(date);
+  const options = { timeZone, month: /^ja\b/.test(locale) ? 'long' : 'short', day: 'numeric' };
+  if (yearOf(at) !== yearOf(new Date(now))) options.year = 'numeric';
+  return new Intl.DateTimeFormat(locale, options).format(at);
 }

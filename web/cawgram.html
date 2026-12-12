@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-theme="day"
+<html lang="ja" data-theme="day" data-i18n
   data-id-state="https://idgram-indexer-testnet.infiniterade42.workers.dev/api/names-v4/idgram-state"
   data-id-chain="421018001"
   data-ql1="https://cawgram-ql1.infiniterade42.workers.dev/api/ql1/">
@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#fac237" />
     <meta name="description" content="CAWGRAM — 42 Chain Testnet の 42GRAM と QL1 の CAW の投稿を、1つのタイムラインで見る画面（見るだけ）" />
-    <title>CAWGRAM｜42GRAM（42 Chain Testnet）と QL1 の CAW を見る</title>
+    <title>CAWGRAM</title>
     <link rel="icon" type="image/png" sizes="180x180" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
   </head>
@@ -17,14 +17,16 @@
     <div class="shell">
       <header class="rail">
         <a href="#/" class="wordmark" aria-label="CAWGRAM ホーム">CAWGRAM</a>
-        <p class="rail-tagline">42GRAM（<span data-id-label>42 Chain Testnet</span>）と QL1 の CAW を見る（見るだけ）</p>
+        <!-- The words that name the 42 network are written by cawgram.mjs (data-net-text), in the chosen language. -->
+        <p class="rail-tagline" data-net-text="tagline" data-no-translate></p>
         <nav class="rail-nav" aria-label="メニュー">
           <a class="rail-link" data-nav="home" href="#/"><span class="label">ホーム</span></a>
           <a class="rail-link" data-nav="search" href="#/search"><span class="label">検索</span></a>
+          <a class="rail-link" data-nav="settings" href="#/settings"><span class="label">設定</span></a>
           <a class="rail-link" data-nav="about" href="#about"><span class="label">説明</span></a>
         </nav>
         <div class="rail-foot">
-          <p class="network-chip"><span class="state-dot live" aria-hidden="true"></span><span data-id-tab>42 Testnet</span>・QL1</p>
+          <p class="network-chip"><span class="state-dot live" aria-hidden="true"></span><span data-net-text="chip" data-no-translate></span></p>
           <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">夜の配色</button>
           <p class="manifesto-credit">Built on the CAW manifesto · <a href="https://caw.is/" target="_blank" rel="noopener noreferrer">caw.is</a></p>
         </div>
@@ -38,7 +40,7 @@
           </div>
           <div class="filters cg-tabs" id="home-tabs" role="group" aria-label="チェーンの絞り込み">
             <a class="filter selected" data-tab="all" href="#/" aria-current="page">すべて</a>
-            <a class="filter" data-tab="ID" data-id-tab href="#/?tab=ID">42 Testnet</a>
+            <a class="filter" data-tab="ID" data-net-text="tab" href="#/?tab=ID" data-no-translate></a>
             <a class="filter" data-tab="QL1" href="#/?tab=QL1">QL1</a>
           </div>
         </div>
@@ -56,20 +58,22 @@
       <aside class="side" aria-label="CAWGRAM について">
         <section id="about" class="about">
           <h2>CAWGRAM について</h2>
-          <p>42GRAM（<span data-id-label>42 Chain Testnet</span>）と QL1 にある CAW の投稿を、新しい順に1つのタイムラインに並べます。見るだけの画面で、ウォレットの接続も署名もしません。</p>
+          <p data-net-text="lead" data-no-translate></p>
           <ul class="about-list">
-            <li><b>@名前@42Chain</b> は 42 Chain の名前、<b>@名前@QL1</b> は QL1 の名前です。同じ名前でも別の人です。</li>
+            <li>@名前@42Chain は 42 Chain の名前、@名前@QL1 は QL1 の名前です。同じ名前でも別の人です。</li>
             <li>いいね・ReCAW・返信は、同じチェーンの投稿にだけ付きます。</li>
-            <li data-testnet-only>42 側は、いまは <b>42 Chain Testnet</b> の 42GRAM の投稿です（価値のない testCAW。本番ではありません）。</li>
+            <li data-testnet-only>42 側は、いまは 42 Chain Testnet の 42GRAM の投稿です（価値のない testCAW。本番ではありません）。</li>
             <li>42 側は 42GRAM のタイムラインの投稿だけで、42Channel（掲示板）の書き込みは出しません。</li>
           </ul>
           <details>
             <summary>書きたいとき</summary>
-            <p>QL1 で書くには <a href="https://ql1-infinite42-guppy-histoire.github.io/caw-social-ql1/" target="_blank" rel="noopener noreferrer">CAW SocialFi（QL1）</a> を使います。<span data-id-label>42 Chain Testnet</span> で書くには <a data-id-site href="https://42g-testnet.pages.dev/" target="_blank" rel="noopener noreferrer">42GRAM</a> を使います。</p>
+            <p data-net-text="write-ql1" data-no-translate></p>
+            <p data-net-text="write-42" data-no-translate></p>
           </details>
           <details>
             <summary>どこから読んでいるか</summary>
-            <p><span data-id-label>42 Chain Testnet</span> は 42GRAM の Indexer、QL1 は CAWGRAM の QL1 Indexer が、チェーンの記録を読んでいます。QL1 の記録の読み方は、コミュニティの <a href="https://github.com/QL1-Infinite42-Guppy-Histoire/caw-social-ql1" target="_blank" rel="noopener noreferrer">CAW SocialFi（MIT）</a> の解析を参考にしました。</p>
+            <p data-net-text="sources" data-no-translate></p>
+            <p data-net-text="ql1-credit" data-no-translate></p>
             <p>QL1 の 2026 年 2 月ごろまでのいいねは、どの投稿へのものか記録されていないため、数に入りません（チェーン上の数え方と同じです）。</p>
           </details>
         </section>
