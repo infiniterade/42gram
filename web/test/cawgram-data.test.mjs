@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptCards, cardKey, cardRequests, handle, historyModel, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
+import { acceptCards, bookmarkKey, cardKey, cardRequests, gramPostUrl, handle, historyModel, idModel, idNetwork, linkParts, nftUrl, ql1Accounts, socialFiPostUrl, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from '../src/cawgram-data.mjs';
 
 const ref = (n) => 'cawdbp:eip155:421018:0x2c18e5b70723c345e02ab5937f8cf75d54dae556:' + n;
 const pid = (n) => '0x' + String(n).padStart(64, '0');
@@ -199,4 +199,36 @@ test('post history: the versions and the deletion as the Indexer reads them back
   assert.deepEqual(h, { deleted: true, deletion: { time: 1763000900, tx },
     versions: [{ kind: 'post.create', text: 'first', media: 1, time: 1763000250, tx }, { kind: 'post.update', text: null, media: 0, time: null, tx: null }] });
   for (const bad of [null, {}, { postId: pid(4), versions: [{}] }, { postId: pid(3), versions: [] }]) assert.throws(() => historyModel(bad, pid(3)), /HISTORY_INVALID/);
+});
+
+test('follows and who liked / ReCAWed, newest first; links to 42GRAM, CAW SocialFi and the explorer (2026-12-12)', () => {
+  const state = idState();
+  state.snapshot.follows = [
+    { accountRef: ref(2), target: ref(1), position: [10, 0, 0] }, { accountRef: ref(3), target: ref(1), position: [20, 0, 0] },
+    { accountRef: ref(1), target: ref(2), position: [30, 0, 0] }];
+  state.snapshot.likes = [{ postId: pid(1), accountRef: ref(2), position: [5, 0, 0] }, { postId: pid(1), accountRef: ref(3), position: [6, 0, 0] }];
+  const m = idModel(state);
+  assert.deepEqual(m.followsOf(ref(1), 'followers').map((a) => a.ref), [ref(3), ref(2)]);
+  assert.deepEqual(m.followsOf(ref(1), 'following').map((a) => a.name), ['bob']);
+  assert.deepEqual(m.actorsOf(pid(1).toUpperCase().replace('0X', '0x'), 'like').map((a) => a.ref), [ref(3), ref(2)]);
+  assert.deepEqual(m.actorsOf(pid(1), 'recaw').map((a) => a.name), ['bob']);
+
+  const caw = '0x' + 'ab'.repeat(32);
+  assert.equal(socialFiPostUrl(caw.toUpperCase().replace('0X', '0x')), 'https://ql1-infinite42-guppy-histoire.github.io/caw-social-ql1/ja.html?post=' + caw);
+  assert.equal(socialFiPostUrl(caw, 'en'), 'https://ql1-infinite42-guppy-histoire.github.io/caw-social-ql1/en.html?post=' + caw);
+  assert.equal(socialFiPostUrl('0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470'), null, 'the first app\'s shared cawId');
+  assert.equal(socialFiPostUrl(null), null);
+  assert.equal(gramPostUrl('https://42g-testnet.pages.dev/', pid(1)), 'https://42g-testnet.pages.dev/#/post/' + pid(1));
+  assert.equal(gramPostUrl('https://42g-testnet.pages.dev/', 'x'), null);
+  assert.equal(nftUrl({ chain: 'ID', ref: ref(5) }, 'https://testnet-scan.infinitedrive.xyz'),
+    'https://testnet-scan.infinitedrive.xyz/token/0x2c18e5b70723c345e02ab5937f8cf75d54dae556/instance/5');
+  assert.equal(nftUrl({ chain: 'QL1', id: 190 }), 'https://scan.qom.network/token/0x864f08af11f6dc2c0de42562e4664d4f033d393f/instance/190');
+  assert.equal(nftUrl({ chain: 'ID', ref: 'junk' }, 'x'), null);
+  assert.equal(ql1Items([{ ...q(3), cawId: caw.toUpperCase().replace('0X', '0x') }])[0].cawId, caw);
+  assert.equal(ql1Items([q(4)])[0].cawId, null);
+  assert.deepEqual(ql1Accounts([{ id: 7, name: 'neptune' }, { id: 8, name: '<x>' }, { id: 0 }, null]),
+    [{ chain: 'QL1', id: 7, name: 'neptune' }, { chain: 'QL1', id: 8, name: null }]);
+  assert.deepEqual(bookmarkKey('ID:' + pid(1)), { chain: 'ID', id: pid(1) });
+  assert.deepEqual(bookmarkKey('QL1:12'), { chain: 'QL1', id: '12' });
+  for (const bad of ['ID:0x12', 'QL1:x', 'ETH:1', '']) assert.equal(bookmarkKey(bad), null);
 });

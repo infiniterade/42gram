@@ -6,6 +6,9 @@
 //   GET /api/ql1/post/<seq>        a post and its replies
 //   GET /api/ql1/name/<name|id>    a name: follows and posts counts
 //   GET /api/ql1/search?q=         posts by words or name
+//   GET /api/ql1/follows/<id>?list=following|followers   a name's follows (CAWGRAM, 2026-12-12)
+//   GET /api/ql1/actors/<seq>?kind=like|recaw            who liked / ReCAWed a post
+//   GET /api/ql1/posts?seqs=1,2,…  posts by seq, at most 50 (bookmarks)
 //   GET /api/ql1/cards?ids=1,2,…   the names' card pictures (inline SVG), at most 50 known names;
 //                                  each is read from the chain once and kept (CAWGRAM's icons, 2026-12-12)
 //   GET /health
@@ -132,6 +135,19 @@ export default {
       if (call === 'name' && arg) {
         const found = /^[a-z0-9_]{1,64}$|^\d{1,16}$/.test(arg) ? await store.name(arg) : null;
         return found ? reply(200, found, 10) : reply(404, { error: 'NO_SUCH_NAME' });
+      }
+      if (call === 'follows' && arg) {
+        if (!/^\d{1,16}$/.test(arg) || !['following', 'followers'].includes(q.get('list') || 'following')) return reply(400, { error: 'BAD_REQUEST' });
+        return reply(200, await store.follows(Number(arg), q.get('list') || 'following'), 10);
+      }
+      if (call === 'actors' && arg) {
+        if (!/^\d{1,16}$/.test(arg) || !['like', 'recaw'].includes(q.get('kind') || 'like')) return reply(400, { error: 'BAD_REQUEST' });
+        return reply(200, await store.actors(Number(arg), q.get('kind') || 'like'), 10);
+      }
+      if (call === 'posts' && arg === undefined) {
+        const seqs = list(q.get('seqs'));
+        if (!seqs.length || seqs.length > 50 || !seqs.every((x) => /^\d{1,16}$/.test(x))) return reply(400, { error: 'BAD_REQUEST' });
+        return reply(200, await store.posts(seqs.map(Number)), 10);
       }
       if (call === 'cards' && arg === undefined) {
         const raw = list(q.get('ids'));

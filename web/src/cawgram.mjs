@@ -6,7 +6,9 @@
 //   #/search?q=<text>  search both
 //   #/post/QL1/<seq>   a QL1 post and its replies
 //   #/post/ID/<postId> an ID post and its replies
-//   #/u/<name>@<chain> a name's page
+//   #/u/<name>@<chain> a name's page (/following, /followers: its follows, 2026-12-12)
+//   #/post/<chain>/<id>/likes, /recaws  who liked / ReCAWed a post
+//   #/bookmarks        ブックマーク (this browser only)
 //   #/settings         設定 (2026-12-12, as 42GRAM's): 表示言語, タイムゾーン, 文字の大きさ, 配色,
 //                      翻訳する言語, 自動で翻訳する. Kept in this browser only (this site's own storage,
 //                      apart from 42GRAM's).
@@ -19,7 +21,8 @@ import { makeCardOpenable } from './conversation.mjs';
 import { LANGUAGES, PREFERENCES_KEY, T, captureStaticText, language, locale } from './i18n/index.mjs';
 import { TIME_ZONES, createPreferences, formatFullTime } from './preferences.mjs';
 import { createPostTranslation } from './post-translation.mjs';
-import { EXPLORERS, acceptCards, cardKey, cardRequests, handle, historyModel, idModel, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
+import { createBookmarks } from './bookmarks.mjs';
+import { EXPLORERS, acceptCards, bookmarkKey, cardKey, cardRequests, gramPostUrl, handle, historyModel, idModel, nftUrl, ql1Accounts, socialFiPostUrl, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
 
 const root = document.documentElement;
 // The words written in the page's HTML, in the chosen 表示言語 (i18n/index.mjs), before anything is drawn.
@@ -75,6 +78,9 @@ let timeZone = prefs().timeZone;
 const timeOf = (seconds) => relativeTime(seconds, Date.now(), { timeZone, locale: locale() });
 // 翻訳: the same engines and choices as 42GRAM (post-translation.mjs): the browser's own translation,
 // Bergamot in the page when the build ships it (data-bergamot), no translation server.
+// ブックマーク: kept in this browser only (bookmarks.mjs, as on 42GRAM); one list, keyed by "ID:<postId>" / "QL1:<seq>".
+const bookmarks = createBookmarks(storage);
+const BOOKMARKS = 'cawgram';
 const translation = createPostTranslation({ bergamotUrl: root.dataset.bergamot || null, serviceUrl: null, onRedraw: () => redraw() });
 
 const state = {
@@ -311,12 +317,60 @@ function editedButton(post, main) {
   return button;
 }
 
-function count(name, label, n) {
-  const span = el('span', 'act cg-count');
+function count(name, label, n, href = null) {
+  const span = href ? link(href, 'act cg-count cg-count-link') : el('span', 'act cg-count');
   span.append(icon(name), el('span', 'label', label));
   if (n) span.append(el('span', 'count', String(n)));
   span.setAttribute('aria-label', label + ' ' + (n || 0));
+  if (href) span.title = name === 'like' ? T('いいねした人') : T('ReCAWした人');
   return span;
+}
+/** ブックマーク: an icon at the right of the row, as on 42GRAM. */
+function bookmarkButton(post) {
+  const button = el('button', 'act act-bookmark');
+  button.type = 'button';
+  const show = () => {
+    const marked = bookmarks.has(BOOKMARKS, post.key);
+    button.classList.toggle('active', marked);
+    button.replaceChildren(icon('bookmark', { filled: marked }), el('span', 'label', marked ? T('ブックマーク済み') : T('ブックマーク')));
+    button.title = marked ? T('ブックマークから外す') : T('ブックマークに追加');
+    button.setAttribute('aria-pressed', String(marked));
+  };
+  button.addEventListener('click', (event) => {
+    // Its icon is drawn again below: stop here, or the card would take the click for itself.
+    event.stopPropagation();
+    bookmarks.toggle(BOOKMARKS, post.key);
+    // The same post shown twice (a post and its ReCAW): both buttons follow.
+    for (const other of document.querySelectorAll('.act-bookmark')) if (other.bookmarkShow && other.bookmarkKey === post.key) other.bookmarkShow();
+  });
+  button.bookmarkShow = show;
+  button.bookmarkKey = post.key;
+  show();
+  return button;
+}
+/** One account in a list (follows, likers): its icon and name, opening its page. */
+function accountRow(author) {
+  const row = el('div', 'cg-account');
+  row.append(tile(author));
+  const href = nameHref(author);
+  const who = el('div', 'cg-account-who');
+  who.append(href ? link(href, 'post-name', handle(author)) : el('span', 'post-name', handle(author)), ' ', badge(author.chain));
+  row.append(who);
+  return row;
+}
+function showAccounts(accounts, emptyText) {
+  feed.replaceChildren(...accounts.map(accountRow));
+  if (!accounts.length) feed.append(el('p', 'empty', emptyText));
+}
+/** Tabs between two lists of the same page (フォロー中 / フォロワー, いいね / ReCAW). */
+function listTabs(items, current) {
+  const tabs = el('div', 'filters cg-tabs cg-list-tabs');
+  for (const [id, label, href] of items) {
+    const a = link(href, 'filter' + (id === current ? ' selected' : ''), label);
+    if (id === current) a.setAttribute('aria-current', 'page');
+    tabs.append(a);
+  }
+  return tabs;
 }
 function badge(chain) {
   const b = el('span', 'cg-chain cg-chain-' + chain.toLowerCase(), chain === 'ID' ? ID_NET.badge : chain);
@@ -365,11 +419,22 @@ function card(item, { focus = false } = {}) {
   }
   if (post.media) main.append(el('p', 'cg-note', T('画像 {n} 枚（この画面では表示しません）', { n: post.media })));
   const actions = el('div', 'post-actions');
-  actions.append(count('reply', T('返信'), post.counts.replies), count('like', T('いいね'), post.counts.likes), count('recaw', 'ReCAW', post.counts.recaws));
+  // いいね・ReCAW: the counts open who did it (#/post/…/likes, /recaws).
+  actions.append(count('reply', T('返信'), post.counts.replies),
+    count('like', T('いいね'), post.counts.likes, post.counts.likes ? postHref(post) + '/likes' : null),
+    count('recaw', 'ReCAW', post.counts.recaws, post.counts.recaws ? postHref(post) + '/recaws' : null));
+  actions.append(bookmarkButton(post));
   if (post.tx) {
     const rec = link((post.chain === 'ID' ? ID_NET.explorer : EXPLORERS[post.chain]) + '/tx/' + post.tx, 'act act-text act-quiet', T('記録'), true);
     rec.title = T('チェーンの記録を開く');
     actions.append(rec);
+  }
+  // The post on the app it was written for: 42GRAM, or CAW SocialFi (QL1).
+  const elsewhere = post.chain === 'ID' ? gramPostUrl(ID_NET.site, post.id) : socialFiPostUrl(post.cawId, language());
+  if (elsewhere) {
+    const open = link(elsewhere, 'act act-text act-quiet cg-open', post.chain === 'ID' ? '42GRAM' : 'CAW SocialFi', true);
+    open.title = post.chain === 'ID' ? T('42GRAM で開く') : T('CAW SocialFi（QL1）で開く');
+    actions.append(open);
   }
   main.append(actions);
   if (state.archives.has(post.key) && post.edited && post.chain === 'ID') actions.before(archiveBox(post));
@@ -475,9 +540,13 @@ async function renderName(name, chain) {
   const who = el('div');
   who.append(el('h2', 'profile-name', handle({ chain, name })),
     el('p', 'muted', (chain === 'ID' ? 'CAW NAME' : 'CawName') + ' #' + info.id + '　' + (chain === 'ID' ? ID_NET.label : 'QL1')));
+  // The name NFT on the explorer, as 42GRAM links it.
+  const nft = nftUrl({ chain, id: info.id, ref: info.ref }, ID_NET.explorer);
+  if (nft) who.lastChild.append('　', link(nft, 'text-link cg-nft-link', T('エクスプローラーで見る'), true));
   head.append(who);
   const stats = el('p', 'follow-summary');
-  stats.append(el('span', 'follow-count'), el('span', 'follow-count'), el('span', 'follow-count'));
+  const followHref = (list) => '#/u/' + encodeURIComponent(name + '@' + chain) + '/' + list;
+  stats.append(el('span', 'follow-count'), link(followHref('following'), 'follow-count'), link(followHref('followers'), 'follow-count'));
   stats.children[0].append(el('b', '', String(info.posts)), document.createTextNode(' ' + T('feed::投稿')));
   stats.children[1].append(el('b', '', String(info.following)), document.createTextNode(' ' + T('フォロー中')));
   stats.children[2].append(el('b', '', String(info.followers)), document.createTextNode(' ' + T('フォロワー')));
@@ -497,6 +566,85 @@ async function renderSearch(query) {
   try { fromQl1 = ql1Items((await ql1('search?' + new URLSearchParams({ q: query, limit: '50' }))).items); } catch { /* shown in the line below */ }
   showItems(sortItems([...fromId, ...fromQl1]), T('見つかりませんでした。'));
   sourcesLine();
+}
+
+/** フォロー中 / フォロワー of a name (2026-12-12). */
+async function renderFollows(name, chain, list) {
+  setView('follows', handle({ chain, name }));
+  moreBtn.hidden = true;
+  const base = '#/u/' + encodeURIComponent(name + '@' + chain);
+  $('view-top').replaceChildren(link(base, 'text-link', T('← {name} へ', { name: handle({ chain, name }) })),
+    listTabs([['following', T('フォロー中'), base + '/following'], ['followers', T('フォロワー'), base + '/followers']], list));
+  let accounts = null;
+  if (chain === 'ID' && state.id) {
+    const info = state.id.nameInfo(name);
+    if (info) accounts = state.id.followsOf(info.ref, list);
+  } else if (chain === 'QL1') {
+    try {
+      const info = await ql1('name/' + encodeURIComponent(name));
+      accounts = ql1Accounts((await ql1('follows/' + info.id + '?' + new URLSearchParams({ list }))).items);
+    } catch { accounts = null; }
+  }
+  if (!accounts) { feed.replaceChildren(el('p', 'empty', T('この CAW NAME は見つかりませんでした。'))); sourcesLine(); return; }
+  showAccounts(accounts, list === 'following' ? T('まだ誰もフォローしていません。') : T('まだフォロワーはいません。'));
+  sourcesLine();
+}
+/** Who liked / ReCAWed a post, under the post (2026-12-12). */
+async function renderActors(chain, id, kind) {
+  setView('actors', kind === 'recaw' ? T('ReCAWした人') : T('いいねした人'));
+  moreBtn.hidden = true;
+  let post = null, accounts = null;
+  if (chain === 'ID' && state.id) {
+    post = state.id.post('ID:' + String(id).toLowerCase());
+    if (post) accounts = state.id.actorsOf(post.id, kind);
+  } else if (chain === 'QL1' && /^\d{1,16}$/.test(id)) {
+    try {
+      [post] = ql1Items([(await ql1('post/' + id)).post]);
+      accounts = ql1Accounts((await ql1('actors/' + id + '?' + new URLSearchParams({ kind }))).items);
+    } catch { post = null; }
+  }
+  const base = '#/post/' + chain + '/' + encodeURIComponent(id);
+  $('view-top').replaceChildren(link(base, 'text-link', T('← 投稿へ')));
+  if (!post || !accounts) { feed.replaceChildren(el('p', 'empty', T('この投稿は見つかりませんでした。'))); sourcesLine(); return; }
+  feed.replaceChildren(card(post, { focus: true }), listTabs([['like', T('いいね'), base + '/likes'], ['recaw', 'ReCAW', base + '/recaws']], kind));
+  for (const a of accounts) feed.append(accountRow(a));
+  if (!accounts.length) feed.append(el('p', 'empty', kind === 'recaw' ? T('まだReCAWした人はいません。') : T('まだいいねした人はいません。')));
+  sourcesLine();
+}
+/** ブックマーク: the posts kept in this browser, newest kept first (2026-12-12). */
+async function renderBookmarks() {
+  setView('bookmarks', T('ブックマーク'));
+  moreBtn.hidden = true;
+  $('view-top').replaceChildren(el('p', 'cg-note cg-bookmarks-note', T('ブックマークは、このブラウザーにだけ保存されます。チェーンには記録されず、ほかの人には見えません。')));
+  const keys = bookmarks.list(BOOKMARKS).map((entry) => entry.postId);
+  const found = new Map();
+  for (const key of keys) {
+    const at = bookmarkKey(key);
+    if (at?.chain === 'ID' && state.id) { const post = state.id.post(key); if (post) found.set(key, post); }
+  }
+  const seqs = keys.map(bookmarkKey).filter((at) => at?.chain === 'QL1').map((at) => at.id);
+  let failed = false;
+  for (let i = 0; i < seqs.length; i += 50) {
+    try {
+      for (const post of ql1Items((await ql1('posts?' + new URLSearchParams({ seqs: seqs.slice(i, i + 50).join(',') }))).items)) found.set(post.key, post);
+    } catch { failed = true; }
+  }
+  if (state.route.view !== 'bookmarks') return;
+  const items = [];
+  for (const key of keys) {
+    if (found.has(key)) { items.push(card(found.get(key))); continue; }
+    // Not found now (not read yet, or the reader is down): it stays in the list, and can be taken out.
+    const gone = el('div', 'cg-gone');
+    gone.append(el('span', 'cg-note', T('この投稿を読み込めませんでした（{key}）。', { key })), ' ');
+    const remove = el('button', 'post-tr-button', T('ブックマークから外す'));
+    remove.type = 'button';
+    remove.addEventListener('click', () => { bookmarks.remove(BOOKMARKS, key); gone.remove(); });
+    gone.append(remove);
+    items.push(gone);
+  }
+  feed.replaceChildren(...items);
+  if (!keys.length) feed.append(el('p', 'empty', T('まだブックマークはありません。投稿の右下のしおりで追加できます。')));
+  sourcesLine(failed ? T('QL1 のブックマークを読み込めませんでした。') : '');
 }
 
 // 設定: the same choices as 42GRAM's 設定 (this site keeps its own).
@@ -564,6 +712,14 @@ function parse(hash) {
   try {
     if (!parts.length) return { view: 'home', tab: ['ID', 'QL1'].includes(q.get('tab')) ? q.get('tab') : 'all' };
     if (parts[0] === 'settings' && parts.length === 1) return { view: 'settings' };
+    if (parts[0] === 'bookmarks' && parts.length === 1) return { view: 'bookmarks' };
+    if (parts[0] === 'post' && parts.length === 4 && ['ID', 'QL1'].includes(parts[1]) && ['likes', 'recaws'].includes(parts[3])) {
+      return { view: 'actors', chain: parts[1], id: decodeURIComponent(parts[2]), kind: parts[3] === 'recaws' ? 'recaw' : 'like' };
+    }
+    if (parts[0] === 'u' && parts.length === 3 && ['following', 'followers'].includes(parts[2])) {
+      const n = parseNameRoute(decodeURIComponent(parts[1]));
+      if (n) return { view: 'follows', ...n, list: parts[2] };
+    }
     if (parts[0] === 'search' && parts.length === 1) return { view: 'search', query: (q.get('q') || '').slice(0, 100) };
     if (parts[0] === 'post' && parts.length === 3 && ['ID', 'QL1'].includes(parts[1])) return { view: 'post', chain: parts[1], id: decodeURIComponent(parts[2]) };
     if (parts[0] === 'u' && parts.length === 2) { const n = parseNameRoute(decodeURIComponent(parts[1])); if (n) return { view: 'name', ...n }; }
@@ -575,6 +731,9 @@ async function draw(r) {
   else if (r.view === 'name') await renderName(r.name, r.chain);
   else if (r.view === 'search') await renderSearch(r.query);
   else if (r.view === 'settings') renderSettings();
+  else if (r.view === 'follows') await renderFollows(r.name, r.chain, r.list);
+  else if (r.view === 'actors') await renderActors(r.chain, r.id, r.kind);
+  else if (r.view === 'bookmarks') await renderBookmarks();
   else renderHome();
 }
 async function route() {

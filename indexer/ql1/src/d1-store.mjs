@@ -194,6 +194,31 @@ export function ql1Store(db) {
       const posts = (await first('SELECT COUNT(*) AS n FROM ql1_actions WHERE type = 0 AND sender_id = ?', row.id)).n;
       return { chain: 'QL1', id: row.id, name: row.name, followers: await follow('receiver_id', 'sender_id'), following: await follow('sender_id', 'receiver_id'), posts };
     },
+    /**
+     * The names one follows (list 'following') or that follow it ('followers'), as the contract
+     * counts them (the latest follow / unfollow between the two decides), newest first (CAWGRAM, 2026-12-12).
+     */
+    async follows(id, list = 'following', limit = 1000) {
+      const n = Math.min(1000, Math.max(1, Number(limit) || 1000));
+      const [col, other] = list === 'followers' ? ['receiver_id', 'sender_id'] : ['sender_id', 'receiver_id'];
+      const rows = await all(`SELECT x.other AS id, n.name AS name FROM (SELECT ${other} AS other, type, seq,
+        ROW_NUMBER() OVER (PARTITION BY ${other} ORDER BY seq DESC) AS rn FROM ql1_actions WHERE ${col} = ? AND type IN (3, 4)) x
+        LEFT JOIN ql1_names n ON n.id = x.other WHERE x.rn = 1 AND x.type = 3 ORDER BY x.seq DESC LIMIT ?`, Number(id), n);
+      return { items: rows.map((r) => ({ id: r.id, name: r.name ?? null })) };
+    },
+    /** Who liked (kind 'like') or ReCAWed ('recaw') a post, each name once, newest first (CAWGRAM, 2026-12-12). */
+    async actors(seq, kind = 'like', limit = 500) {
+      const n = Math.min(500, Math.max(1, Number(limit) || 500));
+      const rows = await all(`SELECT a.sender_id AS id, n.name AS name, MAX(a.seq) AS seq, MAX(a.time) AS time FROM ql1_actions a
+        LEFT JOIN ql1_names n ON n.id = a.sender_id WHERE a.type = ? AND a.target_seq = ? GROUP BY a.sender_id ORDER BY seq DESC LIMIT ?`,
+        kind === 'recaw' ? 2 : 1, Number(seq), n);
+      return { items: rows.map((r) => ({ id: r.id, name: r.name ?? null, time: r.time })) };
+    },
+    /** Posts by their seqs, in the order asked (CAWGRAM's bookmarks, 2026-12-12). */
+    async posts(seqs) {
+      const found = await postsBySeq(seqs);
+      return { items: seqs.map((s) => found.get(Number(s))).filter(Boolean) };
+    },
     async search(q, limit = 30) {
       const words = searchText(q).split(/\s+/).filter(Boolean).slice(0, 5);
       if (!words.length) return { items: [] };

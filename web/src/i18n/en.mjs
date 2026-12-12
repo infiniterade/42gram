@@ -1391,5 +1391,16 @@ export default {
   "削除：": "Deleted:",
   "隠す": "Hide",
   "編集済み": "Edited",
-  "編集の記録を見る": "See the edit history"
+  "編集の記録を見る": "See the edit history",
+  "ReCAWした人": "ReCAWed by",
+  "42GRAM で開く": "Open on 42GRAM",
+  "CAW SocialFi（QL1）で開く": "Open on CAW SocialFi (QL1)",
+  "← {name} へ": "← {name}",
+  "← 投稿へ": "← Post",
+  "まだReCAWした人はいません。": "No ReCAWs yet.",
+  "まだいいねした人はいません。": "No likes yet.",
+  "ブックマークは、このブラウザーにだけ保存されます。チェーンには記録されず、ほかの人には見えません。": "Bookmarks are kept in this browser only. Nothing is recorded on the chain, and nobody else can see them.",
+  "この投稿を読み込めませんでした（{key}）。": "Could not read this post ({key}).",
+  "まだブックマークはありません。投稿の右下のしおりで追加できます。": "No bookmarks yet. Add one with the bookmark at the bottom right of a post.",
+  "QL1 のブックマークを読み込めませんでした。": "Could not read the QL1 bookmarks."
 };

@@ -30,6 +30,20 @@ CAWGRAM は CAWDBP の記録を見るための画面なので、42GRAM で削除
 - QL1 の CAW には編集・削除の操作がないので、QL1 側は今までどおりです。
 - 写真は、削除された投稿のものは写真サーバーから消えます（CAWGRAM はもともと写真を出しません）。
 
+## 一覧・リンク・ブックマーク（2026-12-12）
+
+- **NFT のリンク**：名前のページの「エクスプローラーで見る」で、その名前の NFT をエクスプローラーで開きます（42GRAM と同じ）。
+  42 は CAW NAME（`<explorer>/token/<コントラクト>/instance/<番号>`）、QL1 は CawName（`scan.qom.network/token/0x864f…393f/instance/<番号>`）。
+- **フォロー中・フォロワー**：名前のページの数を押すと一覧（`#/u/<名前>@<チェーン>/following`・`/followers`）。
+  42 はスナップショットのフォロー、QL1 は QL1 Indexer の `GET /api/ql1/follows/<番号>?list=following|followers`（最後のフォロー／解除で決まる、契約と同じ数え方）。
+- **いいね・ReCAW した人**：投稿のいいね・ReCAW の数を押すと一覧（`#/post/<チェーン>/<ID>/likes`・`/recaws`）。
+  42 はスナップショットのいいね・ReCAW、QL1 は `GET /api/ql1/actors/<seq>?kind=like|recaw`。
+- **元のアプリで開く**：投稿の右下に、42 の投稿は「42GRAM」（`<42GRAM のサイト>#/post/<投稿 ID>`）、
+  QL1 の投稿は「CAW SocialFi」（`…/caw-social-ql1/ja.html?post=<cawId>`。英語の表示では `en.html`）。
+  QL1 の最初のアプリの投稿は、どれも同じ cawId なので、リンクを出しません。
+- **ブックマーク**：投稿の右下のしおり。このブラウザーにだけ保存します（`bookmarks.mjs`、42GRAM と同じ部品。42GRAM とは別のサイトなので別の一覧）。
+  左の「ブックマーク」（`#/bookmarks`）に、新しく入れた順に出します。QL1 の投稿は `GET /api/ql1/posts?seqs=…`（1 回 50 件まで）でまとめて読みます。
+
 ## 設定（2026-12-12）
 
 42GRAM の設定と同じ項目を、CAWGRAM の「設定」（`#/settings`）に置きました。

@@ -72,6 +72,24 @@ test('the Worker catches up from QL1, serves the timeline, and stops on other co
     assert.ok(mine.items.every((x) => x.author.id === one.author.id));
     const found = await (await get('/api/ql1/search?q=' + encodeURIComponent(one.author.name))).json();
     assert.ok(found.items.length > 0);
+    // Follows, likers and ReCAWers, posts by seq (CAWGRAM, 2026-12-12).
+    const following = await (await get('/api/ql1/follows/' + name.id + '?list=following')).json();
+    const followers = await (await get('/api/ql1/follows/' + name.id + '?list=followers')).json();
+    assert.equal(following.items.length, name.following);
+    assert.equal(followers.items.length, name.followers);
+    assert.ok(following.items.every((x) => Number.isSafeInteger(x.id)));
+    const liked = feed.items.find((x) => x.kind !== 'recaw' && x.counts.likes > 0) || more.items.find((x) => x.kind !== 'recaw' && x.counts.likes > 0);
+    if (liked) {
+      const likers = await (await get('/api/ql1/actors/' + liked.seq + '?kind=like')).json();
+      assert.equal(likers.items.length, liked.counts.likes, 'each liker once, as counted');
+    }
+    const byseq = await (await get('/api/ql1/posts?seqs=' + [one.seq, 1, one.seq].join(','))).json();
+    assert.equal(byseq.items[0].seq, one.seq, 'in the order asked');
+    assert.equal(byseq.items.at(-1).seq, one.seq);
+    assert.ok(byseq.items.every((x) => x.kind !== 'recaw' && typeof x.cawId === 'string'));
+    for (const bad of ['/api/ql1/follows/x', '/api/ql1/follows/1?list=all', '/api/ql1/actors/1?kind=bad', '/api/ql1/posts', '/api/ql1/posts?seqs=a']) {
+      assert.equal((await get(bad)).status, 400, bad);
+    }
     // The names' card pictures (CAWGRAM's icons, 2026-12-12): read once from the node, then kept.
     const cardRes = await get('/api/ql1/cards?ids=' + [one.author.id, 999999, one.author.id].join(','));
     assert.equal(cardRes.status, 200);

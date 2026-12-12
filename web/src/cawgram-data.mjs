@@ -14,6 +14,32 @@ import { summarizeSocial } from './social.mjs';
 import { matchesSearch, searchTerms } from './search.mjs';
 
 export const EXPLORERS = Object.freeze({ ID: 'https://scan.infinitedrive.xyz', QL1: 'https://scan.qom.network' });
+// QL1's CawName (the name NFT) and the community app CAWGRAM links to (CAW SocialFi, QL1).
+export const QL1_NAMES = '0x864f08af11f6dc2c0de42562e4664d4f033d393f';
+export const SOCIALFI = 'https://ql1-infinite42-guppy-histoire.github.io/caw-social-ql1/';
+// The first QL1 app gave every post this cawId (keccak256 of nothing): such a post cannot be linked by it.
+const SHARED_CAW_ID = '0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470';
+const CAW_ID = /^0x[0-9a-f]{64}$/;
+
+/** A QL1 post on CAW SocialFi (its ?post=<cawId> page), or null when its cawId does not tell it apart. */
+export function socialFiPostUrl(cawId, language = 'ja') {
+  const id = lower(cawId ?? '');
+  if (!CAW_ID.test(id) || id === SHARED_CAW_ID) return null;
+  return SOCIALFI + (language === 'en' ? 'en' : 'ja') + '.html?post=' + id;
+}
+/** A 42 post on 42GRAM (#/post/<postId> on the network's site). */
+export const gramPostUrl = (site, postId) => (CAW_ID.test(lower(postId ?? '')) ? site + '#/post/' + lower(postId) : null);
+
+/** A name NFT on the explorer (Blockscout: /token/<contract>/instance/<id>): 42 from its accountRef, QL1's CawName by id. */
+export function nftUrl(author, idExplorer) {
+  if (author?.chain === 'ID') {
+    const parts = String(author.ref ?? '').split(':');
+    if (parts.length === 5 && /^0x[0-9a-f]{40}$/i.test(parts[3]) && /^\d{1,78}$/.test(parts[4])) return idExplorer + '/token/' + parts[3] + '/instance/' + parts[4];
+    return null;
+  }
+  if (author?.chain === 'QL1' && /^\d{1,16}$/.test(String(author.id ?? ''))) return EXPLORERS.QL1 + '/token/' + QL1_NAMES + '/instance/' + author.id;
+  return null;
+}
 /**
  * The 42 networks the ID side may read (2026-12-12: the testnet's 42GRAM is shown until
  * production). label: what the screen calls it; tab: the home tab and the network chip;
@@ -142,6 +168,7 @@ export function idModel(state, { chainId = 421018 } = {}) {
   }
   const refByName = new Map();
   for (const [ref, name] of Object.entries(names)) if (typeof name === 'string' && NAME.test(name)) refByName.set(name, ref);
+  const newest = (list) => [...list].sort((a, b) => seqOf(b.position) - seqOf(a.position));
   return {
     items: sortItems([...posts, ...recaws]),
     post: (key) => postByKey.get(key) || null,
@@ -153,6 +180,16 @@ export function idModel(state, { chainId = 421018 } = {}) {
         posts: posts.filter((x) => x.author.ref === ref && !x.deleted).length };
     },
     byAuthor: (name) => sortItems([...posts, ...recaws].filter((x) => x.author.name === name)),
+    /** フォロー中 ('following') or フォロワー ('followers') of an account, newest first (2026-12-12). */
+    followsOf(ref, list = 'following') {
+      const rows = (snap.follows || []).filter((f) => f && (list === 'followers' ? f.target === ref : f.accountRef === ref));
+      return newest(rows).map((f) => author(list === 'followers' ? f.accountRef : f.target));
+    },
+    /** Who liked ('like') or ReCAWed ('recaw') a post, newest first. */
+    actorsOf(postId, kind = 'like') {
+      const rows = ((kind === 'recaw' ? snap.recaws : snap.likes) || []).filter((x) => x && lower(x.postId) === lower(postId));
+      return newest(rows).map((x) => author(x.accountRef));
+    },
     search(query) {
       const terms = searchTerms(query);
       // The name only, not the chain after it: a search for "2" must not find every "@…@42Chain".
@@ -241,7 +278,8 @@ export function ql1Items(list) {
     author: { chain: 'QL1', id: x.author.id, name: typeof x.author.name === 'string' && NAME.test(x.author.name) ? x.author.name : null },
     parentKey: Number.isSafeInteger(x.parent) ? 'QL1:' + x.parent : null,
     counts: { likes: Number(x.counts?.likes) || 0, recaws: Number(x.counts?.recaws) || 0, replies: Number(x.counts?.replies) || 0 },
-    tx: /^0x[0-9a-f]{64}$/.test(x.tx) ? x.tx : null, media: 0, edited: false
+    tx: /^0x[0-9a-f]{64}$/.test(x.tx) ? x.tx : null, media: 0, edited: false,
+    cawId: CAW_ID.test(lower(x.cawId ?? '')) ? lower(x.cawId) : null
   });
   return list.flatMap((x) => {
     if (post(x)) return [shape(x)];
@@ -252,6 +290,19 @@ export function ql1Items(list) {
     }
     return [];
   });
+}
+
+/** QL1 reader accounts ({ id, name }) as authors; anything malformed is left out. */
+export function ql1Accounts(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((x) => x && Number.isSafeInteger(x.id) && x.id > 0)
+    .map((x) => ({ chain: 'QL1', id: x.id, name: typeof x.name === 'string' && NAME.test(x.name) ? x.name : null }));
+}
+
+/** A bookmark's key ("ID:0x…" / "QL1:123") as { chain, id }, or null. */
+export function bookmarkKey(key) {
+  const m = /^(ID):(0x[0-9a-f]{64})$|^(QL1):(\d{1,16})$/.exec(String(key));
+  return m ? (m[1] ? { chain: 'ID', id: m[2] } : { chain: 'QL1', id: m[4] }) : null;
 }
 
 /**
