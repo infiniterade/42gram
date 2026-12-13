@@ -60,6 +60,8 @@ import { keepBoardPlace } from './bbs-return.mjs';
 // 翻訳する: shown translated for the reader, never recorded (docs/TRANSLATION.md).
 import { applyTranslation, createTranslator, guessSourceLanguage, languageName, needsTranslation, translatablePieces } from './translate.mjs';
 import { createBergamot } from './bergamot.mjs';
+// 共有: the topic's address to copy or hand to another app, as 42GRAM's posts (2026-12-13).
+import { shareMenu, shareUrl } from './share-link.mjs';
 
 /**
  * The parts of a time in a time zone (42GRAM's 設定 → タイムゾーン, the same for both):
@@ -1119,6 +1121,8 @@ export function startBoard({ backend, root = document.getElementById('bbs'), doc
       name: nameOf(topic.accountRef), handle: handleOf(topic.accountRef), time: bbsTime(topic.post.anchoredAt, state.timeZone), count: topic.count, limit: COMMENT_LIMIT
     });
     head.append(meta);
+    // 共有 (2026-12-13, the owner): this topic's address (<site>/bbs/#/t/<short id>). Not for a deleted topic.
+    if (!topic.deleted) head.append(shareMenu(shareUrl(win.location, topicHref(topic)), { face: 'chip', buttonClass: 'bbs-chip', doc, win }));
     const whole = topicTranslateButton(topic);
     if (whole) head.append(whole);
     // (A comment pressed by itself asks on its own row; asked by itself, here once.)

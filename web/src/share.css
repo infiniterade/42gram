@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* 共有 (2026-12-13): the menu under the button, the note 「リンクをコピーしました。」 and the box to copy
+   by hand (share-link.mjs), on 42GRAM (public.css / local.css colours) and 42Channel (bbs.css colours). */
+details.share-menu { position: relative; }
+details.share-menu > summary { list-style: none; cursor: pointer; }
+details.share-menu > summary::-webkit-details-marker { display: none; }
+.share-list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30;
+  display: flex; flex-direction: column; align-items: stretch; min-width: 200px; padding: 6px;
+  background: var(--page); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(21, 20, 38, 0.16);
+}
+.share-item {
+  border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700;
+  font-size: calc(13px * var(--text-scale, 1)); text-align: left; white-space: nowrap;
+  padding: 8px 10px; border-radius: 8px; cursor: pointer;
+}
+.share-item:hover, .share-item:focus-visible { background: var(--surface); }
+.share-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); z-index: 50; margin: 0;
+  /* As wide as its words (left: 50% alone would wrap them at half the screen), never wider than the screen. */
+  width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center;
+  padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--page);
+  font-size: calc(14px * var(--text-scale, 1)); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+}
+.share-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.share-copy-box {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50;
+  width: min(92vw, 520px); box-sizing: border-box; display: grid; gap: 8px; padding: 12px 14px;
+  background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(21, 20, 38, 0.16);
+}
+.share-copy-note { margin: 0; font-size: calc(13px * var(--text-scale, 1)); }
+.share-copy-input {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: calc(13px * var(--text-scale, 1));
+}
+.share-copy-close {
+  justify-self: end; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit;
+  font-size: calc(13px * var(--text-scale, 1)); font-weight: 700; padding: 4px 14px; border-radius: 999px; cursor: pointer;
+}
+/* 42Channel: 「共有」 beside the topic's buttons, with the word. */
+.share-chip { display: inline-block; vertical-align: middle; }
+.share-chip > summary { display: inline-flex; align-items: center; gap: 4px; }
+.share-chip > summary svg { width: 15px; height: 15px; flex: 0 0 15px; }
+.share-chip .share-list { left: 0; right: auto; }

@@ -249,3 +249,8 @@ dialog.profile-dialog { max-width: 600px; padding: 0; align-self: start; margin-
 .home-tabs { border-bottom: 1px solid var(--line); }
 /* A message under the post box (送り役が使えません) starts where the box does, not further in. */
 .compose-body .status { padding-left: 0; margin: 6px 0 0; }
+/* 共有 (share.css) on phones: the note and the box to copy by hand sit above the bottom tab bar and the
+   floating 「投稿」 button (public.css .rail-post), not over them. */
+@media (max-width: 760px) {
+  .share-toast, .share-copy-box { bottom: calc(146px + env(safe-area-inset-bottom)); }
+}

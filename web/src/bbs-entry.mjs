@@ -5,6 +5,8 @@
 //   production / rehearsal  42 Chain with 42GRAM's site (site-config.mjs, bbs-chain.mjs),
 //                           placed at https://<the site's host>/bbs/
 import './bbs.css';
+// 共有 on a topic's page (share-link.mjs).
+import './share.css';
 import { startBoard } from './bbs.mjs';
 import { T, captureStaticText } from './i18n/index.mjs';
 import { dropExternalBrowserMark } from './mobile-wallet.mjs';

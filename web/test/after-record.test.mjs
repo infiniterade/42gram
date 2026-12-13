@@ -17,20 +17,25 @@ const between = (from, to) => {
 
 test('each page shows only its newest read: a slower, earlier read does not replace it', () => {
   const body = between('async function refresh({ quiet = false, write = null } = {}) {', '\n}\n');
-  assert.match(body, /const asked = \+\+readsAsked;/);
-  // the order is checked before anything on screen changes
-  const check = body.indexOf('if (asked < (readShown.get(key) || 0)) return info;');
+  assert.match(body, /const asked = views\.ask\(\);/);
+  // the order is checked before anything on screen changes (the rules: view-order.test.mjs)
+  const check = body.indexOf('if (!views.show(key, asked)) return info;');
   assert.ok(check > 0);
-  for (const change of ['readShown.set(key, asked);', 'viewShown = key;', 'state.snapshot = withoutSpaces(info.snapshot);', 'renderFeed();']) {
+  for (const change of ['viewShown = key;', 'state.snapshot = withoutSpaces(info.snapshot);', 'renderFeed();']) {
     assert.ok(body.indexOf(change) > check, change);
   }
-  // a read of another page is still kept for that page
-  assert.ok(body.indexOf("if (viewsOn && viewKey(state.route) !== key) { if (!write) keepView(key, info); return info; }") < check);
+  // a read of another page is kept for that page only when it is that page's newest (2026-12-13)
+  const away = body.indexOf('if (viewsOn && viewKey(state.route) !== key) { if (!write) views.keep(key, info, asked); return info; }');
+  assert.ok(away > 0 && away < check);
+  // a read with a write's history is not kept, and the older kept list of its page goes
+  assert.match(body, /if \(write\) views\.forget\(key\);\s*else views\.keep\(key, info, asked\);/);
+  // nothing else keeps or drops lists
+  assert.doesNotMatch(main, /viewCache|readShown|readsAsked/);
 });
 
 test('after a record, the page drops the kept lists and reads its own again with the record', () => {
   const after = between('async function afterRecord(commitment = null) {', '\n}\n');
-  assert.match(after, /viewCache\.clear\(\);/);
+  assert.match(after, /views\.drop\(\);/);
   assert.match(after, /events: commitment \? \[commitment\] : \[\]/);
   assert.match(after, /await refresh\(\{ quiet: true, write \}\)/);
   // reads only: nothing is signed or sent there

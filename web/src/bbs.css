@@ -426,6 +426,8 @@ a.bbs-handle-link:hover, a.bbs-handle-link:focus-visible { color: inherit; text-
 .bbs-tr-offer:empty { display: none; }
 .bbs-tr-offer { margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .bbs-topic-head > .bbs-chip { margin-top: 8px; }
+/* 共有 (share.css, 2026-12-13): beside このトピックを翻訳, on the same line. */
+.bbs-topic-head > .share-menu { margin: 8px 8px 0 0; }
 .bbs-auto-tr input { margin: 0; }
 
 /* CAW Deposit (2026-12-02): a window on the board, opened from 「Deposit N CAW」 in the bar or from

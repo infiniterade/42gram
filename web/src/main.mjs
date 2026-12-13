@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import './public.css';
+// 共有 (share-link.mjs); before local.css, which places its note above the phone's tab bar.
+import './share.css';
 import './local.css';
 import { TEXT_SIZES, THEMES, currentTextSize, currentTheme, setTextSize, setTheme } from './theme.mjs';
 import {
@@ -11,6 +13,8 @@ import {
 } from './protocol.mjs';
 import { accountsShown, buildTimeline, followLists, replyCounter, summarizeSocial, withoutDeleted } from './social.mjs';
 import { LIST_VIEWS, pageOf, unreadOf, viewKey, viewQuery } from './page-view.mjs';
+import { createViewOrder } from './view-order.mjs';
+import { shareMenu, shareUrl } from './share-link.mjs';
 import { emptyFollowText, followSummary, followTabs } from './follow-list.mjs';
 import { chainLabel, formatHandle, labelMeans, parseFollowInput, parseHandle } from './handles.mjs';
 import { fetchBlockLists, fetchOwnedNfts, fetchPinLists, fetchProfiles, saveBlockList, savePinList, saveProfile as storeProfile } from './profile-client.mjs';
@@ -464,7 +468,9 @@ let wantedTimer = 0;
 // 30 more. An Indexer without views (404) is read whole, as before (idgram-state).
 let viewsOn = Boolean(MODE.viewUrl);
 const viewLimits = new Map(); // viewKey -> how many of that list were asked for
-const viewCache = new Map(); // viewKey -> the Indexer's last answer for it (shown at once when coming back)
+// The order of the reads and the lists kept from them (view-order.mjs): a kept list is shown at once when
+// coming back to its page.
+const views = createViewOrder({ size: 12 });
 let viewShown = null, viewShownFor = null; // which list state.snapshot is, and for which CAW NAME
 let viewLoading = null;
 let pinsAsked = null;
@@ -486,12 +492,6 @@ function viewAddress(route, write = null) {
     bookmarks: owner ? bookmarks.list(owner).map((entry) => entry.postId) : [], write, bells: bellsOf(viewer) });
   return MODE.viewUrl + '?' + query;
 }
-/** Keeps the Indexer's answer for a list (the last 12 lists). */
-function keepView(key, info) {
-  viewCache.delete(key);
-  viewCache.set(key, info);
-  while (viewCache.size > 12) viewCache.delete(viewCache.keys().next().value);
-}
 /**
  * The list of the page now open: shown at once from before (if it was read), and read again
  * now when it is not this page's or not for the CAW NAME in use. Called by renderFeed.
@@ -501,10 +501,10 @@ function ensureView() {
   const key = viewKey(state.route), viewer = accountKey();
   // Pages without a list (mint, login, key): any answer has the CAW NAMEs and keys they read.
   if (key === 'none' && state.snapshot) return;
-  if (key !== viewShown && viewCache.has(key)) {
-    state.snapshot = withoutSpaces(viewCache.get(key).snapshot);
+  if (key !== viewShown && views.has(key)) {
+    state.snapshot = withoutSpaces(views.get(key).snapshot);
     viewShown = key;
-    viewShownFor = viewCache.get(key).viewer ?? null;
+    viewShownFor = views.get(key).viewer ?? null;
   }
   if (key === viewShown && viewer === viewShownFor) return;
   const loading = key + '|' + viewer;
@@ -2532,6 +2532,9 @@ function renderFeed() {
       mark.setAttribute('aria-pressed', String(marked));
       actions.append(mark);
     }
+    // 共有 (2026-12-13, the owner): this post's address on this site (#/post/<id>), to copy or hand to
+    // another app (share-link.mjs, as CAWGRAM's). Not for a deleted post.
+    if (!post.deleted) actions.append(shareMenu(shareUrl(location, routeHref('post', String(post.postId).toLowerCase()))));
     // The less used actions sit in a 「…」 menu at the end of the row, like X.
     if (tools.length) actions.append(moreMenu(tools));
     main.append(actions);
@@ -2705,13 +2708,9 @@ function cancelMode({ keepText = false } = {}) {
  * checked against it). Returns the Indexer's answer; the page shows it when it is still the page
  * it was read for.
  */
-// Reads of the Indexer in the order they were asked (refresh): for each page, a read that comes back
-// after a later read of that page was already shown is not shown (2026-12-11).
-let readsAsked = 0;
-const readShown = new Map(); // viewKey -> the number of the newest read of that page shown
 async function refresh({ quiet = false, write = null } = {}) {
   const route = state.route, key = viewKey(route);
-  const asked = ++readsAsked;
+  const asked = views.ask();
   let response, info;
   if (viewsOn) {
     const viewer = viewViewer();
@@ -2728,14 +2727,17 @@ async function refresh({ quiet = false, write = null } = {}) {
     if (SYNCED_READS) throw new Error(T('このパソコンの試験用Indexerから、保存済みの記録を読めませんでした。'));
     throw new Error(info.message || info.error || T('テスト用チェーンのインデクサーにつながりません。'));
   }
-  // The page changed while this was read: it is kept for that page, and this one is read on its own.
-  if (viewsOn && viewKey(state.route) !== key) { if (!write) keepView(key, info); return info; }
-  // A read asked for earlier than the one on screen (it was slower): what is shown stays, so the
-  // screen never goes back to before a record it already showed. The caller still gets its answer.
-  if (asked < (readShown.get(key) || 0)) return info;
-  readShown.set(key, asked);
+  // The page changed while this was read: it is kept for that page when it is the newest read of
+  // it (view-order.mjs), and this one is read on its own.
+  if (viewsOn && viewKey(state.route) !== key) { if (!write) views.keep(key, info, asked); return info; }
+  // A read asked for earlier than the one on screen or kept (it was slower): what is shown stays,
+  // so the screen never goes back to before a record it already showed. The caller still gets its answer.
+  if (!views.show(key, asked)) return info;
   if (viewsOn) {
-    if (!write) keepView(key, info);
+    // A read with a write's history is shown but not kept; the list kept from before it is older
+    // than what is now on screen, so it goes too (the page is read again when it is opened next).
+    if (write) views.forget(key);
+    else views.keep(key, info, asked);
     viewShown = key;
     viewShownFor = info.viewer ?? null;
   }
@@ -3264,7 +3266,8 @@ async function publishMainnet(buildBody) {
  * Reads only; a failed read leaves the screen as it is.
  */
 async function afterRecord(commitment = null) {
-  viewCache.clear();
+  // Reads already on their way have the lists from before the record: they are not kept either.
+  views.drop();
   const account = accountKey();
   const write = viewsOn && account ? { accounts: [account], events: commitment ? [commitment] : [] } : null;
   try { await refresh({ quiet: true, write }); } catch { /* what the write read stays on screen */ }
