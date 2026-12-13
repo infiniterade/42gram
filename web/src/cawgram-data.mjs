@@ -118,7 +118,10 @@ export function boardUrl(site, item) {
  * The ID side from idgram-state. Throws when the answer is not the expected network's
  * (another chain, another shape), so nothing unchecked reaches the screen. 42Channel's
  * topics and comments are shown with the rest (2026-12-12), each with item.board:
- * { kind: 'topic' | 'comment', topicKey, title } (and item.place for another space).
+ * { kind: 'topic' | 'comment', topicKey, title, deleted } (and item.place for another space).
+ * A topic deleted by the one who started it: deleted true and no title, on the topic and on its
+ * comments, as its other words (2026-12-12, the owner): the title is the topic's first line.
+ * The topic shows it with the rest when 「内容を表示」 is pressed.
  * CAWGRAM shows the CAWDBP record (2026-12-12): a post deleted on 42GRAM stays, marked
  * deleted (its words shown only when asked); counts and search take live posts only.
  */
@@ -158,8 +161,9 @@ export function idModel(state, { chainId = 421018 } = {}) {
     if (!where?.space) return { board: null, place: null };
     if (where.space !== BBS_SPACE) return { board: null, place: where.space };
     const topic = byId.get(where.root);
+    const deleted = Boolean(topic?.deleted);
     return { board: { kind: where.root === id ? 'topic' : 'comment', topicKey: 'ID:' + where.root,
-      title: topic ? parseTopicText(topic.text).title : null }, place: BBS_SPACE };
+      title: topic && !deleted ? parseTopicText(topic.text).title : null, deleted }, place: BBS_SPACE };
   };
   const postItem = (p) => {
     const id = lower(p.postId);
@@ -263,6 +267,15 @@ export function acceptCards(request, body) {
 }
 
 /**
+ * The asked cards a reader could not read now (its answer's `pending`: the node was slow or
+ * down): their keys, to be asked for again later rather than taken as "no picture" (audit, 2026-12-12).
+ */
+export function pendingCards(request, body) {
+  const pending = new Set((Array.isArray(body?.pending) ? body.pending : []).map(String));
+  return request.values.filter((value) => pending.has(String(value))).map((value) => request.chain + ':' + value);
+}
+
+/**
  * The 42 Indexer's post-history answer (the versions of a post's words and its deletion,
  * read back from the chain): { deleted, deletion: { time, tx } | null, versions: [{ kind,
  * text (null: not readable), media, time, tx }] }, oldest first. Throws when it is not one.
@@ -273,7 +286,7 @@ export function historyModel(body, postId) {
   }
   const tx = (v) => (/^0x[0-9a-fA-F]{64}$/.test(v || '') ? v : null);
   const time = (v) => (isTime(Number(v)) ? Number(v) : null);
-  const versions = body.versions.slice(0, 100).map((v) => ({
+  const versions = body.versions.map((v) => ({
     kind: v?.kind === 'post.update' ? 'post.update' : 'post.create',
     text: typeof v?.text === 'string' ? v.text : null,
     media: Number.isSafeInteger(v?.media) && v.media > 0 ? v.media : 0,
@@ -319,10 +332,46 @@ export function ql1Accounts(list) {
     .map((x) => ({ chain: 'QL1', id: x.id, name: typeof x.name === 'string' && NAME.test(x.name) ? x.name : null }));
 }
 
-/** A bookmark's key ("ID:0x…" / "QL1:123") as { chain, id }, or null. */
+/**
+ * A post's bookmark entry: "ID@<chainId>:<postId>" for a 42 post (its network kept, so a testnet
+ * bookmark is still told apart once CAWGRAM shows production; audit, 2026-12-12), "QL1:<seq>" for QL1.
+ */
+export function bookmarkId(post, idChainId) {
+  if (post?.chain === 'ID' && CAW_ID.test(lower(post.id ?? '')) && Object.hasOwn(ID_NETWORKS, String(idChainId))) return 'ID@' + idChainId + ':' + lower(post.id);
+  if (post?.chain === 'QL1' && /^QL1:\d{1,16}$/.test(post.key ?? '')) return post.key;
+  return null;
+}
+/** A bookmark entry as { chain, id } (and chainId, one of ID_NETWORKS, for 42), or null. */
 export function bookmarkKey(key) {
-  const m = /^(ID):(0x[0-9a-f]{64})$|^(QL1):(\d{1,16})$/.exec(String(key));
-  return m ? (m[1] ? { chain: 'ID', id: m[2] } : { chain: 'QL1', id: m[4] }) : null;
+  const id = /^ID@(\d{1,12}):(0x[0-9a-f]{64})$/.exec(String(key));
+  if (id) return Object.hasOwn(ID_NETWORKS, id[1]) ? { chain: 'ID', chainId: Number(id[1]), id: id[2] } : null;
+  const ql1 = /^QL1:(\d{1,16})$/.exec(String(key));
+  return ql1 ? { chain: 'QL1', id: ql1[1] } : null;
+}
+/**
+ * The address of a post to share (2026-12-12 audit): a 42 post with its network
+ * ("#/post/ID/<postId>?net=<chainId>"), so a link shared while CAWGRAM shows the testnet still says
+ * so once it shows production; a QL1 post by its seq ("#/post/QL1/<seq>"). Null for anything else.
+ */
+export function sharedPostHash(post, idChainId) {
+  if (post?.chain === 'ID' && CAW_ID.test(lower(post.id ?? '')) && Object.hasOwn(ID_NETWORKS, String(idChainId))) {
+    return '#/post/ID/' + lower(post.id) + '?net=' + idChainId;
+  }
+  if (post?.chain === 'QL1' && Number.isSafeInteger(post.seq) && post.seq >= 0) return '#/post/QL1/' + post.seq;
+  return null;
+}
+/** A shared address's ?net= as one of ID_NETWORKS' chain ids, or null (none, or not one of them). */
+export function sharedNetwork(value) {
+  return typeof value === 'string' && /^\d{1,12}$/.test(value) && Object.hasOwn(ID_NETWORKS, value) ? Number(value) : null;
+}
+
+/**
+ * A bookmark kept before the network was written ("ID:<postId>"): all of those are the 42 Chain
+ * Testnet's (CAWGRAM showed only it when bookmarks began, 2026-12-12). The entry it becomes, or null.
+ */
+export function upgradeBookmark(key) {
+  const old = /^ID:(0x[0-9a-f]{64})$/.exec(String(key));
+  return old ? 'ID@421018001:' + old[1] : null;
 }
 
 /**
@@ -331,8 +380,6 @@ export function bookmarkKey(key) {
  */
 export function mergeTimeline({ id = [], ql1 = [], ql1More = false, tab = 'all' }) {
   if (tab === 'ID') return { items: sortItems(id), more: false };
-  // 42Channel: the board's topics and comments (and ReCAWs of them) on the 42 side.
-  if (tab === 'BBS') return { items: sortItems(id.filter((x) => (x.kind === 'recaw' ? x.target : x).board)), more: false };
   if (tab === 'QL1') return { items: sortItems(ql1), more: ql1More };
   const floor = ql1More && ql1.length ? Math.min(...ql1.map((x) => x.time)) : -Infinity;
   return { items: sortItems([...ql1, ...id.filter((x) => x.time >= floor)]), more: ql1More };

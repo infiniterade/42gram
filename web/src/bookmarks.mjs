@@ -65,6 +65,22 @@ export function createBookmarks(storage = globalThis.localStorage, now = () => D
       save();
       return true;
     },
+    /**
+     * Gives an entry a new id where it stands (its time and place kept), for a change in how
+     * ids are written (CAWGRAM, 2026-12-12). When the new id is already there, the old entry is
+     * taken out. True when the list changed.
+     */
+    rename(owner, from, to) {
+      if (!isId(owner) || !isId(to)) return false;
+      const list = listOf(owner);
+      const at = list.findIndex((entry) => same(entry.postId, from));
+      if (at < 0) return false;
+      lists[owner] = list.some((entry) => same(entry.postId, to))
+        ? list.filter((_, i) => i !== at)
+        : list.map((entry, i) => (i === at ? { ...entry, postId: to } : entry));
+      save();
+      return true;
+    },
     /** Adds or takes out; returns whether it is bookmarked now. */
     toggle: (owner, postId) => (api.has(owner, postId) ? (api.remove(owner, postId), false) : api.add(owner, postId)),
     /** Takes out every bookmark of one CAW NAME; returns how many. */

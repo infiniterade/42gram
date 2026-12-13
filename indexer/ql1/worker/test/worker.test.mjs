@@ -97,9 +97,18 @@ test('the Worker catches up from QL1, serves the timeline, and stops on other co
     const cardBody = await cardRes.json();
     assert.deepEqual(Object.keys(cardBody.cards), [String(one.author.id)], 'a name the reader has not seen is not read');
     assert.match(cardBody.cards[one.author.id], /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/);
+    assert.deepEqual(cardBody.pending, []);
     ref.down = true;
     assert.deepEqual((await (await get('/api/ql1/cards?ids=' + one.author.id)).json()).cards, cardBody.cards, 'kept: the node is not needed again');
+    // A name not read yet while the node is down: pending, and the answer is not kept by browsers (audit, 2026-12-12).
+    const other = [...feed.items, ...more.items].find((x) => x.author.id !== one.author.id && x.author.name);
+    const downRes = await get('/api/ql1/cards?ids=' + other.author.id);
+    assert.equal(downRes.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await downRes.json(), { chainId: 766, cards: {}, pending: [other.author.id] });
     ref.down = false;
+    const upRes = await get('/api/ql1/cards?ids=' + other.author.id);
+    assert.match(upRes.headers.get('cache-control'), /max-age=86400/);
+    assert.deepEqual(Object.keys((await upRes.json()).cards), [String(other.author.id)], 'read when the node is back');
     for (const bad of ['', '?ids=', '?ids=abc', '?ids=0', '?ids=' + Array.from({ length: 51 }, (_, i) => i + 1).join(',')]) {
       assert.equal((await get('/api/ql1/cards' + bad)).status, 400, bad.slice(0, 20));
     }

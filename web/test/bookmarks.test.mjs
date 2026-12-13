@@ -60,3 +60,21 @@ test('bookmarks: no CAW NAME, broken storage and a full list are handled', () =>
   assert.equal(full.has(A, '0x0'), false);
   assert.equal(full.list(A)[0].postId, '0x' + (MAX_BOOKMARKS + 2));
 });
+
+test('bookmarks: rename keeps the time and the place, and is saved (CAWGRAM, 2026-12-12)', () => {
+  let clock = 100;
+  const store = memory();
+  const marks = createBookmarks(store, () => clock++);
+  marks.add(A, 'ID:0x01'); marks.add(A, 'QL1:5'); marks.add(A, 'ID:0x02');
+  const before = marks.list(A);
+  assert.equal(marks.rename(A, 'ID:0x01', 'ID@421018001:0x01'), true);
+  assert.deepEqual(marks.list(A), before.map((e) => (e.postId === 'ID:0x01' ? { ...e, postId: 'ID@421018001:0x01' } : e)));
+  assert.deepEqual(createBookmarks(store).list(A).map((e) => e.postId), ['ID:0x02', 'QL1:5', 'ID@421018001:0x01'], 'saved');
+  // Already there under the new id: the old entry goes.
+  marks.add(A, 'ID@421018001:0x02');
+  assert.equal(marks.rename(A, 'ID:0x02', 'ID@421018001:0x02'), true);
+  assert.deepEqual(marks.list(A).map((e) => e.postId), ['ID@421018001:0x02', 'QL1:5', 'ID@421018001:0x01']);
+  assert.equal(marks.rename(A, 'ID:0x09', 'x'), false, 'not there');
+  assert.equal(marks.rename(A, 'QL1:5', ''), false, 'no new id');
+  assert.equal(marks.rename(null, 'QL1:5', 'y'), false);
+});

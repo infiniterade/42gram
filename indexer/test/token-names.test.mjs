@@ -111,8 +111,19 @@ test('the card picture: an inline SVG or PNG only, and the same reads give it (C
     return encode(inline({ name: 'name' + id, image: id === 2 ? 'https://example.invalid/2.svg' : svg }));
   };
   const resolve = createNameResolver({ rpc, chainId: 421018, collection: NFT });
-  assert.deepEqual(await resolve.cards([ref(1), ref(2), ref(1), ref(9, '0x' + '11'.repeat(20)), 'junk']), { [ref(1)]: svg });
+  assert.deepEqual(await resolve.cards([ref(1), ref(2), ref(1), ref(9, '0x' + '11'.repeat(20)), 'junk']), { cards: { [ref(1)]: svg }, pending: [] });
   assert.equal(calls.length, 2, 'another collection or a malformed ref is never read');
   assert.deepEqual(await resolve([{ accountRef: ref(1) }, { accountRef: ref(2) }]), { [ref(1)]: 'name1', [ref(2)]: 'name2' });
   assert.equal(calls.length, 2, 'names and pictures come from the same kept reads');
+
+  // A card the node did not give is pending (asked again), not "no picture" (audit, 2026-12-12).
+  let down = true;
+  const flaky = createNameResolver({ rpc: async (method, params) => {
+    const id = Number(abi.decodeFunctionData('tokenURI', params[0].data)[0]);
+    if (down && id === 3) throw new Error('node down');
+    return encode(inline({ name: 'name' + id, image: svg }));
+  }, chainId: 421018, collection: NFT });
+  assert.deepEqual(await flaky.cards([ref(1), ref(3)]), { cards: { [ref(1)]: svg }, pending: [ref(3)] });
+  down = false;
+  assert.deepEqual(await flaky.cards([ref(1), ref(3)]), { cards: { [ref(1)]: svg, [ref(3)]: svg }, pending: [] });
 });

@@ -19,6 +19,8 @@ const SHAPES = {
   home: [['path', { d: 'M3.5 10.5L12 3.5l8.5 7' }], ['path', { d: 'M5.5 9v11h13V9' }], ['path', { d: 'M10 20v-6h4v6' }]],
   search: [['circle', { cx: '10.5', cy: '10.5', r: '6.5' }], ['path', { d: 'M15.5 15.5l5 5' }]],
   bookmark: [['path', { d: 'M6.5 3.5h11v17l-5.5-4-5.5 4z' }]],
+  // 共有 (CAWGRAM, 2026-12-12): an arrow up out of a tray.
+  share: [['path', { d: 'M12 3.5v11' }], ['path', { d: 'M7.5 8L12 3.5 16.5 8' }], ['path', { d: 'M4.5 13.5v5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5' }]],
   pin: [['path', { d: 'M9 3.5h6l-1 6 3.5 3.5v1.5h-11V13L10 9.5z' }], ['path', { d: 'M12 14.5v6' }]],
   bell: [['path', { d: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z' }], ['path', { d: 'M10 21h4' }]],
   user: [['circle', { cx: '12', cy: '8', r: '4' }], ['path', { d: 'M4 20.5v-.5a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v.5' }]],

@@ -68,3 +68,41 @@ a.follow-count:hover { text-decoration: underline; }
 /* 42Channel (掲示板) posts (2026-12-12). */
 .cg-board { background: var(--tint); color: var(--tint-ink); }
 .cg-board-ref { font-weight: 600; }
+
+/* 共有 (2026-12-12): the menu (local.css has 42GRAM's; it is not loaded here) and the note. */
+details.post-more { position: relative; }
+details.post-more > summary { list-style: none; cursor: pointer; }
+details.post-more > summary::-webkit-details-marker { display: none; }
+.post-more-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30;
+  display: flex; flex-direction: column; align-items: stretch; min-width: 200px; padding: 6px;
+  background: var(--page); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(21, 20, 38, 0.16);
+}
+.post-more-menu .act { justify-content: flex-start; border-radius: 8px; width: 100%; text-align: left; white-space: nowrap; }
+.cg-share .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cg-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); z-index: 50; margin: 0;
+  padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--page);
+  font-size: calc(14px * var(--text-scale)); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+}
+.cg-toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* When the browser would not copy: the address to select by hand (2026-12-12 audit). */
+.cg-copy-box {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50;
+  width: min(92vw, 520px); display: grid; gap: 8px; padding: 12px 14px;
+  background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(21, 20, 38, 0.16);
+}
+.cg-copy-note { margin: 0; font-size: calc(13px * var(--text-scale)); }
+.cg-copy-input {
+  width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: calc(13px * var(--text-scale));
+}
+.cg-copy-box .outline-chip { justify-self: end; }
+/* Phones: above the tab bar at the bottom (public.css .rail-nav), as 42GRAM's post button. */
+@media (max-width: 760px) {
+  .cg-toast, .cg-copy-box { bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
+/* While a view reads (draw()). */
+.cg-loading { padding: 16px 0; }

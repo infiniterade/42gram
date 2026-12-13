@@ -8,6 +8,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#fac237" />
     <meta name="description" content="CAWGRAM — 42 Chain Testnet の 42GRAM と QL1 の CAW の投稿を、1つのタイムラインで見る画面（見るだけ）" />
+    <!-- The card a shared link shows (OGP). The build names the 42 network it reads here and in the description (scripts/cawgram-head.mjs). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CAWGRAM" />
+    <meta property="og:title" content="CAWGRAM｜42GRAM（42 Chain Testnet）と QL1 の CAW を見る" />
+    <meta property="og:description" content="42 Chain Testnet の 42GRAM と QL1 の CAW の投稿を、1つのタイムラインで見る画面（見るだけ）" />
+    <meta property="og:url" content="https://cawgram.pages.dev/" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:image" content="https://cawgram.pages.dev/favicon.png" />
+    <meta property="og:image:width" content="180" />
+    <meta property="og:image:height" content="180" />
+    <meta property="og:image:alt" content="CAW のロゴ" />
+    <meta name="twitter:card" content="summary" />
     <title>CAWGRAM</title>
     <link rel="icon" type="image/png" sizes="180x180" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
@@ -43,7 +55,6 @@
             <a class="filter selected" data-tab="all" href="#/" aria-current="page">すべて</a>
             <a class="filter" data-tab="ID" data-net-text="tab" href="#/?tab=ID" data-no-translate></a>
             <a class="filter" data-tab="QL1" href="#/?tab=QL1">QL1</a>
-            <a class="filter" data-tab="BBS" href="#/?tab=BBS">42Channel</a>
           </div>
         </div>
         <form id="search-form" class="cg-search" role="search" hidden>
@@ -62,10 +73,11 @@
           <h2>CAWGRAM について</h2>
           <p data-net-text="lead" data-no-translate></p>
           <ul class="about-list">
-            <li>@名前@42Chain は 42 Chain の名前、@名前@QL1 は QL1 の名前です。同じ名前でも別の人です。</li>
-            <li>いいね・ReCAW・返信は、同じチェーンの投稿にだけ付きます。</li>
+            <li>@名前@42Chain は 42 Chain の名前、@名前@QL1 は QL1 の名前です。名前の帳簿はチェーンごとに別なので、同じ名前でも同じ人とは限りません。</li>
+            <li>いいね・ReCAW・返信は、チェーンをまたぎません。42 Chain の投稿には 42 Chain の名前からだけ、QL1 の投稿には QL1 の名前からだけ付き、数もそのチェーンの中のものです。</li>
             <li data-testnet-only>42 側は、いまは 42 Chain Testnet の 42GRAM の投稿です（価値のない testCAW。本番ではありません）。</li>
             <li>42 側には、42GRAM の投稿と 42Channel（掲示板）の書き込みの両方が出ます。42Channel の書き込みには「42Channel」の印が付きます。</li>
+            <li>42GRAM で削除・編集された投稿も、チェーンの記録のとおりに出します。削除された投稿の本文は「内容を表示」を押したときだけ、編集前の文は「編集済み」を押すと見られます。</li>
           </ul>
           <details>
             <summary>書きたいとき</summary>

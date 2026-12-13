@@ -20,8 +20,8 @@ licenses of this repository:
 
 They are included so that anyone can check the mark that the CAW NAME
 contract shows on its NFT cards (it is stored on chain when the contract is
-placed), and as CAWGRAM's favicon. Ask the CAW community before using them
-for anything else.
+placed), and as CAWGRAM's favicon and the picture on its link card (OGP;
+2026-12-13). Ask the CAW community before using them for anything else.
 
 Third-party code
 ----------------
@@ -30,5 +30,5 @@ licenses. npm packages keep their own licenses.
 
 日本語：CAW のロゴ画像（上の一覧）は CAW コミュニティのもので、このリポジトリの
 ライセンスの対象外です。CAW NAME の NFT カードのマーク（コントラクトを置くときに
-チェーンに記録されます）を誰でも確かめられるようにするためと、CAWGRAM のファビコン
-として入れています。
+チェーンに記録されます）を誰でも確かめられるようにするためと、CAWGRAM のファビコン・
+リンクのカード（OGP）の画像（2026-12-13）として入れています。

@@ -13,6 +13,12 @@ import { VerificationError } from './core.mjs';
 const fail = (code, message = '') => { throw new VerificationError(code, message); };
 const PART = 1_000_000; // characters per blob part (well under D1's 2 MB per value)
 
+// The accounts' CAW NAMEs, read once each (token-name-store.mjs, 2026-12-12 audit). Not part of the
+// snapshot or the profile: kept across syncs, made again when missing.
+export const TOKEN_NAMES_TABLE = 'CREATE TABLE IF NOT EXISTS token_names (account_ref TEXT PRIMARY KEY, name TEXT, read_at INTEGER NOT NULL)';
+// When the Cron run last looked at every account's name, and how many it left to read (one row).
+export const TOKEN_NAMES_SWEEP_TABLE = 'CREATE TABLE IF NOT EXISTS token_names_sweep (id INTEGER PRIMARY KEY CHECK(id=1), at INTEGER NOT NULL, left_count INTEGER NOT NULL)';
+
 export const D1_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS metadata (id INTEGER PRIMARY KEY CHECK(id=1), fingerprint TEXT NOT NULL,
     status TEXT NOT NULL, checkpoint INTEGER, checkpoint_hash TEXT, published_at INTEGER)`,
@@ -22,7 +28,9 @@ export const D1_SCHEMA = [
     log_index INTEGER NOT NULL, tx_hash TEXT, record TEXT NOT NULL,
     PRIMARY KEY(block_number, transaction_index, log_index))`,
   'CREATE TABLE IF NOT EXISTS blobs (key TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(key, part))',
-  'CREATE TABLE IF NOT EXISTS locks (name TEXT PRIMARY KEY, holder TEXT NOT NULL, until INTEGER NOT NULL)'
+  'CREATE TABLE IF NOT EXISTS locks (name TEXT PRIMARY KEY, holder TEXT NOT NULL, until INTEGER NOT NULL)',
+  TOKEN_NAMES_TABLE,
+  TOKEN_NAMES_SWEEP_TABLE
 ];
 
 /** Statements inserting `rows` (arrays of values) several per statement, within 100 bound values. */

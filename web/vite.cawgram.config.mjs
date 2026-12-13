@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import { copyFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BERGAMOT_DIR, bergamotReady, copyBergamot } from './scripts/bergamot-files.mjs';
+import { cawgramHead } from './scripts/cawgram-head.mjs';
 
 // CAWGRAM for https://cawgram.pages.dev (its own Pages project): cawgram.html,
 // read only. It reads from a 42GRAM Indexer and CAWGRAM's QL1 reader, both
@@ -49,6 +50,8 @@ const cawgramPage = {
   transformIndexHtml: {
     order: 'pre',
     handler(html) {
+      // The description and the OGP card name the network this build reads (2026-12-12 audit).
+      html = cawgramHead(html, use.idChain);
       html = replaceOnce(html, 'data-id-state="' + PROD.idState + '"', 'data-id-state="' + use.idState + '"');
       html = replaceOnce(html, 'data-id-chain="' + PROD.idChain + '"', 'data-id-chain="' + use.idChain + '"' + (BERGAMOT ? ' data-bergamot="/bergamot/"' : ''));
       return replaceOnce(html, 'data-ql1="' + PROD.ql1 + '"', 'data-ql1="' + use.ql1 + '"');

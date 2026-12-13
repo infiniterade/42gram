@@ -55,3 +55,14 @@ test('a post never edited, a post without its envelope, and what is not a post',
   assert.deepEqual(postHistory(index, id(2)).versions.map((v) => v.text), [null], 'edited, first words not known: not guessed');
   for (const bad of [id(3), 'junk', '', null]) assert.equal(postHistory(index, bad), null);
 });
+
+test('every version, however many: no cap (audit, 2026-12-12)', () => {
+  const target = getBytes(id(10));
+  const edits = Array.from({ length: 150 }, (_, i) => anchor(100 + i, A, 'post.update', { kind: 'post.update', target, text: 'edit ' + (i + 1), media: [] }));
+  const h = postHistory(indexSnapshot({
+    posts: [{ postId: id(10), accountRef: A, text: 'edit 150', anchoredAt: '1765000010', editedAt: '1765000249', deleted: false, media: [] }],
+    anchors: [anchor(10, A, 'post.create', { kind: 'post.create', text: 'first words', media: [] }), ...edits]
+  }), id(10));
+  assert.equal(h.versions.length, 151);
+  assert.equal(h.versions.at(-1).text, 'edit 150');
+});

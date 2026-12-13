@@ -3174,6 +3174,8 @@ function eventSummary(body, quoted = null, { viaKey = false, keyNote = '' } = {}
       T('いまの残高：{cawText} CAW', { cawText: cawText(quoted.balance) }));
     lines.push('', TESTNET ? T('42 Chain Testnet に記録されます。記録はあとから消せません。') : T('42 Chain の本番チェーンに記録されます。記録はあとから消せません。'));
     if (body.kind === 'post.delete') lines.push(T('削除宣言をしても、元の投稿の記録はチェーンに残ります。'));
+    // As the terms and the guide say (2026-12-12): other screens (CAWGRAM) may show the earlier words.
+    if (body.kind === 'post.update') lines.push(T('編集しても、編集前の内容の記録はチェーンに残ります。'));
     if (viaKey) {
       lines.push(T('この端末の投稿用の鍵で署名して、送り役に渡します（MetaMask は開きません）。送信と 42 の手数料は送り役が受け持ちます。'),
         quoted.keyNoCap ? T('この鍵の 1 日の上限：なし') : T('この鍵で今日使える残り：{left} CAW（この記録のあと）', { left: (quoted.keyLeft ?? 0n).toLocaleString('en-US') }));

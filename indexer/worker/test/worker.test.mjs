@@ -139,25 +139,33 @@ test('cards: each known account\'s CAW NAME picture, read-only pages included; u
     modules: true, scriptPath: script, compatibilityDate: '2025-01-01', compatibilityFlags: ['nodejs_compat'],
     d1Databases: { DB: 'indexer-' + Math.random().toString(36).slice(2) },
     bindings: { PROFILE: JSON.stringify(profile), RPC_URL: 'https://rpc.test', ALLOWED_ORIGINS: 'https://page.test', READ_ORIGINS: 'https://cawgram.test' },
+    // The cards are read in one JSON-RPC batch (2026-12-12 audit); a single call is answered too.
     outboundService: async (request) => {
-      const { id, params } = await request.json();
-      const token = Number(abi.decodeFunctionData('tokenURI', params[0].data)[0]);
-      asked.push(token);
-      const uri = 'data:application/json;base64,' + Buffer.from(JSON.stringify({ name: 'n' + token, image: svg })).toString('base64');
-      return Response.json({ jsonrpc: '2.0', id, result: abi.encodeFunctionResult('tokenURI', [uri]) });
+      const body = await request.json();
+      const one = ({ id, params }) => {
+        const token = Number(abi.decodeFunctionData('tokenURI', params[0].data)[0]);
+        asked.push(token);
+        if (token === 8) return { jsonrpc: '2.0', id, error: { code: -32000, message: 'node down' } };
+        const uri = 'data:application/json;base64,' + Buffer.from(JSON.stringify({ name: 'n' + token, image: svg })).toString('base64');
+        return { jsonrpc: '2.0', id, result: abi.encodeFunctionResult('tokenURI', [uri]) };
+      };
+      return Response.json(Array.isArray(body) ? body.map(one) : one(body));
     }
   });
   try {
     const db = await mf.getD1Database('DB');
     await stored(profileFingerprint(profile))(db);
     await db.prepare("UPDATE blobs SET data = ? WHERE key = 'snapshot'").bind(JSON.stringify({ asOfBlockNumber: 10, asOfBlockHash: '0x' + 'cd'.repeat(32),
-      transfers: [{ accountRef: acct(5) }, { accountRef: acct(6) }], anchors: [], recaws: [], posts: [] })).run();
+      transfers: [{ accountRef: acct(5) }, { accountRef: acct(6) }, { accountRef: acct(8) }], anchors: [], recaws: [], posts: [] })).run();
     const r = await mf.dispatchFetch('https://indexer.test/api/names-v4/cards?accounts=' + [acct(5), acct(7), acct(6)].join(','),
       { headers: { origin: 'https://cawgram.test' } });
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('access-control-allow-origin'), 'https://cawgram.test');
-    assert.deepEqual(await r.json(), { chainId: profile.chainId, cards: { [acct(5)]: svg, [acct(6)]: svg } });
+    assert.deepEqual(await r.json(), { chainId: profile.chainId, cards: { [acct(5)]: svg, [acct(6)]: svg }, pending: [] });
     assert.deepEqual(asked.sort(), [5, 6], 'token 7 is not in the snapshot and is never read');
+    // The node did not answer for token 8: pending, so the page asks again later (audit, 2026-12-12).
+    const failed = await (await mf.dispatchFetch('https://indexer.test/api/names-v4/cards?accounts=' + [acct(5), acct(8)].join(','))).json();
+    assert.deepEqual(failed, { chainId: profile.chainId, cards: { [acct(5)]: svg }, pending: [acct(8)] });
     for (const q of ['', '?accounts=', '?accounts=' + Array.from({ length: 51 }, (_, i) => acct(i)).join(',')]) {
       assert.equal((await mf.dispatchFetch('https://indexer.test/api/names-v4/cards' + q)).status, 400, q.slice(0, 20));
     }

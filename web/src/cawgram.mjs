@@ -5,7 +5,7 @@
 //   #/                 home (#/?tab=ID, #/?tab=QL1)
 //   #/search?q=<text>  search both
 //   #/post/QL1/<seq>   a QL1 post and its replies
-//   #/post/ID/<postId> an ID post and its replies
+//   #/post/ID/<postId> an ID post and its replies (?net=<chainId>: the 42 network of a shared link)
 //   #/u/<name>@<chain> a name's page (/following, /followers: its follows, 2026-12-12)
 //   #/post/<chain>/<id>/likes, /recaws  who liked / ReCAWed a post
 //   #/bookmarks        ブックマーク (this browser only)
@@ -22,7 +22,7 @@ import { LANGUAGES, PREFERENCES_KEY, T, captureStaticText, language, locale } fr
 import { TIME_ZONES, createPreferences, formatFullTime } from './preferences.mjs';
 import { createPostTranslation } from './post-translation.mjs';
 import { createBookmarks } from './bookmarks.mjs';
-import { EXPLORERS, acceptCards, boardUrl, bookmarkKey, cardKey, cardRequests, gramPostUrl, handle, historyModel, idModel, nftUrl, ql1Accounts, socialFiPostUrl, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems } from './cawgram-data.mjs';
+import { EXPLORERS, ID_NETWORKS, acceptCards, boardUrl, bookmarkId, bookmarkKey, cardKey, cardRequests, gramPostUrl, handle, historyModel, idModel, nftUrl, pendingCards, ql1Accounts, sharedNetwork, sharedPostHash, socialFiPostUrl, idNetwork, linkParts, mergeTimeline, parseNameRoute, ql1Items, relativeTime, sortItems, upgradeBookmark } from './cawgram-data.mjs';
 
 const root = document.documentElement;
 // The words written in the page's HTML, in the chosen 表示言語 (i18n/index.mjs), before anything is drawn.
@@ -78,9 +78,15 @@ let timeZone = prefs().timeZone;
 const timeOf = (seconds) => relativeTime(seconds, Date.now(), { timeZone, locale: locale() });
 // 翻訳: the same engines and choices as 42GRAM (post-translation.mjs): the browser's own translation,
 // Bergamot in the page when the build ships it (data-bergamot), no translation server.
-// ブックマーク: kept in this browser only (bookmarks.mjs, as on 42GRAM); one list, keyed by "ID:<postId>" / "QL1:<seq>".
+// ブックマーク: kept in this browser only (bookmarks.mjs, as on 42GRAM); one list, keyed by
+// "ID@<chainId>:<postId>" (the 42 network kept) / "QL1:<seq>" (cawgram-data.mjs bookmarkId).
 const bookmarks = createBookmarks(storage);
 const BOOKMARKS = 'cawgram';
+// Bookmarks kept as "ID:<postId>" before the network was written are the testnet's: renamed where they stand.
+for (const entry of bookmarks.list(BOOKMARKS)) {
+  const renamed = upgradeBookmark(entry.postId);
+  if (renamed) bookmarks.rename(BOOKMARKS, entry.postId, renamed);
+}
 const translation = createPostTranslation({ bergamotUrl: root.dataset.bergamot || null, serviceUrl: null, onRedraw: () => redraw() });
 
 const state = {
@@ -92,7 +98,8 @@ const state = {
   archives: new Set(),  // keys of posts whose 編集の記録 is open
   ql1: { items: [], next: null, done: false, error: null, status: null },
   route: { view: 'home', tab: 'all' },
-  token: 0
+  token: 0,
+  drawn: null // the route last drawn (draw(): a new one empties the list while it is read)
 };
 
 function el(tag, cls, text) {
@@ -114,8 +121,8 @@ const parentHref = (key) => {
   return '#/post/' + chain + '/' + encodeURIComponent(rest);
 };
 
-async function getJson(url) {
-  const res = await fetch(url, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+async function getJson(url, { cache = 'no-store' } = {}) {
+  const res = await fetch(url, { cache, credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
   return res.json();
 }
@@ -185,13 +192,19 @@ function wantCards() {
     if (!keys.length) return;
     for (const k of keys) state.cards.set(k, null);
     await Promise.all(cardRequests(keys).map(async (request) => {
-      let found = new Map();
+      let found = new Map(), body = null;
       try {
-        found = acceptCards(request, await getJson(CARDS[request.chain] + '?' + new URLSearchParams({ [CARD_PARAM[request.chain]]: request.values.join(',') })));
+        // The browser may keep what the reader says it may (2026-12-13): the QL1 reader's cards for a
+        // day when every card was read (a card never changes), nothing when one is pending; the 42
+        // Indexer's never (no-store). Everything else is read fresh (no-store).
+        body = await getJson(CARDS[request.chain] + '?' + new URLSearchParams({ [CARD_PARAM[request.chain]]: request.values.join(',') }), { cache: 'default' });
+        found = acceptCards(request, body);
       } catch { // not now: asked again on the next drawing
         for (const v of request.values) state.cards.delete(request.chain + ':' + v);
         return;
       }
+      // Not read now (the node was slow or down): asked again on the next drawing, not taken as "none".
+      for (const key of pendingCards(request, body)) state.cards.delete(key);
       for (const [key, image] of found) {
         state.cards.set(key, image);
         for (const box of document.querySelectorAll('[data-card]')) {
@@ -325,12 +338,93 @@ function count(name, label, n, href = null) {
   if (href) span.title = name === 'like' ? T('いいねした人') : T('ReCAWした人');
   return span;
 }
+/** A short note at the bottom of the screen (「リンクをコピーしました」). */
+function toast(text) {
+  let box = document.querySelector('.cg-toast');
+  if (!box) {
+    box = el('p', 'cg-toast');
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    document.body.append(box);
+  }
+  box.textContent = text;
+  box.classList.add('show');
+  clearTimeout(box.hideTimer);
+  box.hideTimer = setTimeout(() => box.classList.remove('show'), 2600);
+}
+/**
+ * CAWGRAM's own address of a post to share: this site's #/post/<chain>/<id>, a 42 post with its
+ * network (?net=<chainId>), so the link still finds it once CAWGRAM shows another 42 network.
+ */
+const shareUrl = (post) => location.origin + location.pathname + (sharedPostHash(post, ID_NET.chainId) || postHref(post));
+/** When the browser would not copy (some in-app browsers): the address in a box, selected, to copy by hand. */
+function copyByHand(url) {
+  document.querySelector('.cg-copy-box')?.remove();
+  const box = el('div', 'cg-copy-box');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', T('リンクをコピー'));
+  const input = el('input', 'cg-copy-input');
+  input.type = 'text';
+  input.readOnly = true;
+  input.value = url;
+  input.setAttribute('aria-label', T('リンクをコピー'));
+  input.addEventListener('focus', () => input.setSelectionRange(0, url.length));
+  const close = el('button', 'outline-chip', T('閉じる'));
+  close.type = 'button';
+  close.addEventListener('click', () => box.remove());
+  box.append(el('p', 'cg-copy-note', T('コピーできませんでした。下の住所を選んでコピーしてください。')), input, close);
+  document.body.append(box);
+  input.focus();
+  input.setSelectionRange(0, url.length);
+}
+/** 共有: 「リンクをコピー」, and the device's own sharing where there is one (phones, some PCs). */
+function shareMenu(post) {
+  const box = el('details', 'post-more cg-share');
+  const summary = el('summary', 'act post-more-button');
+  summary.append(icon('share'), el('span', 'label', T('共有')));
+  summary.setAttribute('aria-label', T('共有'));
+  summary.title = T('共有');
+  const list = el('div', 'post-more-menu');
+  list.setAttribute('role', 'menu');
+  const item = (label, run) => {
+    const b = el('button', 'act', label);
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.addEventListener('click', async () => { box.open = false; await run(); });
+    list.append(b);
+  };
+  item(T('リンクをコピー'), async () => {
+    try { await navigator.clipboard.writeText(shareUrl(post)); toast(T('リンクをコピーしました。')); }
+    catch { copyByHand(shareUrl(post)); }
+  });
+  if (typeof navigator.share === 'function') {
+    item(T('ほかのアプリで共有'), () => navigator.share({ url: shareUrl(post) }).catch(() => {}));
+  }
+  box.append(summary, list);
+  // Only one menu open at a time.
+  box.addEventListener('toggle', () => {
+    if (box.open) for (const other of document.querySelectorAll('details.post-more[open]')) if (other !== box) other.open = false;
+  });
+  return box;
+}
+// A click outside an open 共有 menu, or Esc, closes it, as 42GRAM's 「…」 menus (main.mjs moreMenu).
+// Esc also closes the box for copying by hand.
+document.addEventListener('click', (event) => {
+  for (const open of document.querySelectorAll('details.post-more[open]')) if (!open.contains(event.target)) open.open = false;
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  for (const open of document.querySelectorAll('details.post-more[open]')) { open.open = false; open.querySelector('summary')?.focus(); }
+  document.querySelector('.cg-copy-box')?.remove();
+});
 /** ブックマーク: an icon at the right of the row, as on 42GRAM. */
 function bookmarkButton(post) {
+  const entry = bookmarkId(post, ID_NET.chainId);
+  if (!entry) return null;
   const button = el('button', 'act act-bookmark');
   button.type = 'button';
   const show = () => {
-    const marked = bookmarks.has(BOOKMARKS, post.key);
+    const marked = bookmarks.has(BOOKMARKS, entry);
     button.classList.toggle('active', marked);
     button.replaceChildren(icon('bookmark', { filled: marked }), el('span', 'label', marked ? T('ブックマーク済み') : T('ブックマーク')));
     button.title = marked ? T('ブックマークから外す') : T('ブックマークに追加');
@@ -339,12 +433,12 @@ function bookmarkButton(post) {
   button.addEventListener('click', (event) => {
     // Its icon is drawn again below: stop here, or the card would take the click for itself.
     event.stopPropagation();
-    bookmarks.toggle(BOOKMARKS, post.key);
+    bookmarks.toggle(BOOKMARKS, entry);
     // The same post shown twice (a post and its ReCAW): both buttons follow.
-    for (const other of document.querySelectorAll('.act-bookmark')) if (other.bookmarkShow && other.bookmarkKey === post.key) other.bookmarkShow();
+    for (const other of document.querySelectorAll('.act-bookmark')) if (other.bookmarkShow && other.bookmarkKey === entry) other.bookmarkShow();
   });
   button.bookmarkShow = show;
-  button.bookmarkKey = post.key;
+  button.bookmarkKey = entry;
   show();
   return button;
 }
@@ -409,8 +503,13 @@ function card(item, { focus = false } = {}) {
   if (post.board) {
     const line = el('p', 'reply-ref cg-board-ref');
     const title = post.board.title ?? T('（タイトルなし）');
-    if (post.board.kind === 'topic') line.textContent = T('42Channel のトピック「{title}」', { title });
-    else line.append(link(parentHref(post.board.topicKey), '', T('42Channel「{title}」へのコメント', { title })));
+    const topic = post.board.kind === 'topic';
+    // A deleted topic's title is not shown (cawgram-data.mjs idModel): only that it was deleted.
+    const words = post.board.deleted
+      ? (topic ? T('42Channel の削除されたトピック') : T('42Channel の削除されたトピックへのコメント'))
+      : (topic ? T('42Channel のトピック「{title}」', { title }) : T('42Channel「{title}」へのコメント', { title }));
+    if (topic) line.textContent = words;
+    else line.append(link(parentHref(post.board.topicKey), '', words));
     main.append(line);
   }
   // A comment on the topic itself says so above; 「返信先の投稿」 only for a reply to another comment or post.
@@ -439,7 +538,9 @@ function card(item, { focus = false } = {}) {
   actions.append(count('reply', T('返信'), post.counts.replies),
     count('like', T('いいね'), post.counts.likes, post.counts.likes ? postHref(post) + '/likes' : null),
     count('recaw', 'ReCAW', post.counts.recaws, post.counts.recaws ? postHref(post) + '/recaws' : null));
-  actions.append(bookmarkButton(post));
+  actions.append(shareMenu(post));
+  const mark = bookmarkButton(post);
+  if (mark) actions.append(mark);
   if (post.tx) {
     const rec = link((post.chain === 'ID' ? ID_NET.explorer : EXPLORERS[post.chain]) + '/tx/' + post.tx, 'act act-text act-quiet', T('記録'), true);
     rec.title = T('チェーンの記録を開く');
@@ -510,10 +611,21 @@ function renderHome() {
   moreBtn.hidden = !more;
   sourcesLine();
 }
-async function renderPost(chain, id) {
+async function renderPost(chain, id, live, net = null) {
   setView('post', T('投稿'));
   moreBtn.hidden = true;
   $('view-top').replaceChildren(link('#/', 'text-link', T('← ホームへ')));
+  // A shared link to another 42 network's post (the testnet's, once CAWGRAM shows production): said so,
+  // and opened on that network's 42GRAM, as a bookmark of it is (2026-12-12 audit).
+  if (chain === 'ID' && net !== null && net !== ID_NET.chainId) {
+    const other = ID_NETWORKS[net];
+    const note = el('p', 'empty', T('{network} の投稿です（いまは {current} を表示しています）。', { network: other.label, current: ID_NET.label }));
+    const open = gramPostUrl(other.site, String(id).toLowerCase());
+    if (open) note.append(' ', link(open, 'text-link', T('42GRAM で開く'), true));
+    feed.replaceChildren(note);
+    sourcesLine();
+    return;
+  }
   let post = null, replies = [];
   if (chain === 'ID' && state.id) {
     const key = 'ID:' + String(id).toLowerCase();
@@ -526,6 +638,7 @@ async function renderPost(chain, id) {
       replies = ql1Items(found.replies);
     } catch { post = null; }
   }
+  if (!live()) return;
   if (!post) { feed.replaceChildren(el('p', 'empty', T('この投稿は見つかりませんでした。'))); sourcesLine(); return; }
   feed.replaceChildren(card(post, { focus: true }));
   if (replies.length) {
@@ -534,7 +647,7 @@ async function renderPost(chain, id) {
   }
   sourcesLine();
 }
-async function renderName(name, chain) {
+async function renderName(name, chain, live) {
   setView('name', handle({ chain, name }));
   moreBtn.hidden = true;
   const top = el('section', 'profile-panel cg-name');
@@ -548,6 +661,7 @@ async function renderName(name, chain) {
       items = ql1Items((await ql1('feed?' + new URLSearchParams({ name, limit: '50' }))).items);
     } catch { info = null; }
   }
+  if (!live()) return;
   if (!info) {
     $('view-top').replaceChildren(link('#/', 'text-link', T('← ホームへ')));
     feed.replaceChildren(el('p', 'empty', T('この CAW NAME は見つかりませんでした。')));
@@ -574,7 +688,7 @@ async function renderName(name, chain) {
   showItems(items, T('まだ投稿がありません。'));
   sourcesLine(chain === 'QL1' && items.length >= 50 ? T('新しい 50 件を表示しています。') : '');
 }
-async function renderSearch(query) {
+async function renderSearch(query, live) {
   setView('search', T('検索'));
   moreBtn.hidden = true;
   $('view-top').replaceChildren();
@@ -583,12 +697,13 @@ async function renderSearch(query) {
   const fromId = state.id ? state.id.search(query) : [];
   let fromQl1 = [];
   try { fromQl1 = ql1Items((await ql1('search?' + new URLSearchParams({ q: query, limit: '50' }))).items); } catch { /* shown in the line below */ }
+  if (!live()) return;
   showItems(sortItems([...fromId, ...fromQl1]), T('見つかりませんでした。'));
   sourcesLine();
 }
 
 /** フォロー中 / フォロワー of a name (2026-12-12). */
-async function renderFollows(name, chain, list) {
+async function renderFollows(name, chain, list, live) {
   setView('follows', handle({ chain, name }));
   moreBtn.hidden = true;
   const base = '#/u/' + encodeURIComponent(name + '@' + chain);
@@ -604,12 +719,13 @@ async function renderFollows(name, chain, list) {
       accounts = ql1Accounts((await ql1('follows/' + info.id + '?' + new URLSearchParams({ list }))).items);
     } catch { accounts = null; }
   }
+  if (!live()) return;
   if (!accounts) { feed.replaceChildren(el('p', 'empty', T('この CAW NAME は見つかりませんでした。'))); sourcesLine(); return; }
   showAccounts(accounts, list === 'following' ? T('まだ誰もフォローしていません。') : T('まだフォロワーはいません。'));
   sourcesLine();
 }
 /** Who liked / ReCAWed a post, under the post (2026-12-12). */
-async function renderActors(chain, id, kind) {
+async function renderActors(chain, id, kind, live) {
   setView('actors', kind === 'recaw' ? T('ReCAWした人') : T('いいねした人'));
   moreBtn.hidden = true;
   let post = null, accounts = null;
@@ -622,6 +738,7 @@ async function renderActors(chain, id, kind) {
       accounts = ql1Accounts((await ql1('actors/' + id + '?' + new URLSearchParams({ kind }))).items);
     } catch { post = null; }
   }
+  if (!live()) return;
   const base = '#/post/' + chain + '/' + encodeURIComponent(id);
   $('view-top').replaceChildren(link(base, 'text-link', T('← 投稿へ')));
   if (!post || !accounts) { feed.replaceChildren(el('p', 'empty', T('この投稿は見つかりませんでした。'))); sourcesLine(); return; }
@@ -631,7 +748,7 @@ async function renderActors(chain, id, kind) {
   sourcesLine();
 }
 /** ブックマーク: the posts kept in this browser, newest kept first (2026-12-12). */
-async function renderBookmarks() {
+async function renderBookmarks(live) {
   setView('bookmarks', T('ブックマーク'));
   moreBtn.hidden = true;
   $('view-top').replaceChildren(el('p', 'cg-note cg-bookmarks-note', T('ブックマークは、このブラウザーにだけ保存されます。チェーンには記録されず、ほかの人には見えません。')));
@@ -639,7 +756,7 @@ async function renderBookmarks() {
   const found = new Map();
   for (const key of keys) {
     const at = bookmarkKey(key);
-    if (at?.chain === 'ID' && state.id) { const post = state.id.post(key); if (post) found.set(key, post); }
+    if (at?.chain === 'ID' && at.chainId === ID_NET.chainId && state.id) { const post = state.id.post('ID:' + at.id); if (post) found.set(key, post); }
   }
   const seqs = keys.map(bookmarkKey).filter((at) => at?.chain === 'QL1').map((at) => at.id);
   let failed = false;
@@ -648,13 +765,22 @@ async function renderBookmarks() {
       for (const post of ql1Items((await ql1('posts?' + new URLSearchParams({ seqs: seqs.slice(i, i + 50).join(',') }))).items)) found.set(post.key, post);
     } catch { failed = true; }
   }
-  if (state.route.view !== 'bookmarks') return;
+  if (!live()) return;
   const items = [];
   for (const key of keys) {
     if (found.has(key)) { items.push(card(found.get(key))); continue; }
-    // Not found now (not read yet, or the reader is down): it stays in the list, and can be taken out.
     const gone = el('div', 'cg-gone');
-    gone.append(el('span', 'cg-note', T('この投稿を読み込めませんでした（{key}）。', { key })), ' ');
+    const at = bookmarkKey(key);
+    if (at?.chain === 'ID' && at.chainId !== ID_NET.chainId) {
+      // Another 42 network's post (the testnet's, once CAWGRAM shows production): opened on that network's 42GRAM.
+      const net = ID_NETWORKS[at.chainId];
+      gone.append(el('span', 'cg-note', T('{network} の投稿です（いまは {current} を表示しています）。', { network: net.label, current: ID_NET.label })), ' ');
+      const open = gramPostUrl(net.site, at.id);
+      if (open) gone.append(link(open, 'text-link', T('42GRAM で開く'), true), ' ');
+    } else {
+      // Not found now (not read yet, or the reader is down): it stays in the list, and can be taken out.
+      gone.append(el('span', 'cg-note', T('この投稿を読み込めませんでした（{key}）。', { key })), ' ');
+    }
     const remove = el('button', 'post-tr-button', T('ブックマークから外す'));
     remove.type = 'button';
     remove.addEventListener('click', () => { bookmarks.remove(BOOKMARKS, key); gone.remove(); });
@@ -729,7 +855,7 @@ function parse(hash) {
   const parts = path.split('/').filter(Boolean);
   const q = new URLSearchParams(query);
   try {
-    if (!parts.length) return { view: 'home', tab: ['ID', 'QL1', 'BBS'].includes(q.get('tab')) ? q.get('tab') : 'all' };
+    if (!parts.length) return { view: 'home', tab: ['ID', 'QL1'].includes(q.get('tab')) ? q.get('tab') : 'all' };
     if (parts[0] === 'settings' && parts.length === 1) return { view: 'settings' };
     if (parts[0] === 'bookmarks' && parts.length === 1) return { view: 'bookmarks' };
     if (parts[0] === 'post' && parts.length === 4 && ['ID', 'QL1'].includes(parts[1]) && ['likes', 'recaws'].includes(parts[3])) {
@@ -740,25 +866,45 @@ function parse(hash) {
       if (n) return { view: 'follows', ...n, list: parts[2] };
     }
     if (parts[0] === 'search' && parts.length === 1) return { view: 'search', query: (q.get('q') || '').slice(0, 100) };
-    if (parts[0] === 'post' && parts.length === 3 && ['ID', 'QL1'].includes(parts[1])) return { view: 'post', chain: parts[1], id: decodeURIComponent(parts[2]) };
+    if (parts[0] === 'post' && parts.length === 3 && ['ID', 'QL1'].includes(parts[1])) {
+      return { view: 'post', chain: parts[1], id: decodeURIComponent(parts[2]), net: parts[1] === 'ID' ? sharedNetwork(q.get('net')) : null };
+    }
     if (parts[0] === 'u' && parts.length === 2) { const n = parseNameRoute(decodeURIComponent(parts[1])); if (n) return { view: 'name', ...n }; }
   } catch { /* a broken address goes home */ }
   return { view: 'home', tab: 'all' };
 }
+// The views that wait for a reader before they draw.
+const READ_VIEWS = new Set(['post', 'name', 'search', 'follows', 'actors', 'bookmarks']);
+/**
+ * Draws a view. Each drawing takes a new number; one that waited for a reader (QL1, a list)
+ * writes nothing when a newer drawing began meanwhile (the reader moved on), so a slow
+ * answer never lands on another view (audit, 2026-12-12).
+ */
 async function draw(r) {
-  if (r.view === 'post') await renderPost(r.chain, r.id);
-  else if (r.view === 'name') await renderName(r.name, r.chain);
-  else if (r.view === 'search') await renderSearch(r.query);
+  const token = ++state.token;
+  const live = () => token === state.token;
+  // Moving to another view that waits for a reader: the last view's list is taken away at once, so it
+  // is not left under the new title, where a press would open one of its posts (2026-12-12 audit).
+  // The same view drawn again (更新, a translation) keeps what it shows until the new one is ready.
+  const key = JSON.stringify(r);
+  if (key !== state.drawn && READ_VIEWS.has(r.view)) {
+    $('view-top').replaceChildren();
+    feed.replaceChildren(el('p', 'status cg-loading', T('読み込んでいます…')));
+    moreBtn.hidden = true;
+  }
+  state.drawn = key;
+  if (r.view === 'post') await renderPost(r.chain, r.id, live, r.net ?? null);
+  else if (r.view === 'name') await renderName(r.name, r.chain, live);
+  else if (r.view === 'search') await renderSearch(r.query, live);
   else if (r.view === 'settings') renderSettings();
-  else if (r.view === 'follows') await renderFollows(r.name, r.chain, r.list);
-  else if (r.view === 'actors') await renderActors(r.chain, r.id, r.kind);
-  else if (r.view === 'bookmarks') await renderBookmarks();
+  else if (r.view === 'follows') await renderFollows(r.name, r.chain, r.list, live);
+  else if (r.view === 'actors') await renderActors(r.chain, r.id, r.kind, live);
+  else if (r.view === 'bookmarks') await renderBookmarks(live);
   else renderHome();
 }
 async function route() {
-  const token = ++state.token;
   state.route = parse(location.hash);
-  if (token === state.token) await draw(state.route);
+  await draw(state.route);
   if (location.hash && !location.hash.startsWith('#/')) return; // an in-page anchor (#about)
   window.scrollTo({ top: 0 });
 }

@@ -9,7 +9,7 @@
 //   GET /api/ql1/follows/<id>?list=following|followers   a name's follows (CAWGRAM, 2026-12-12)
 //   GET /api/ql1/actors/<seq>?kind=like|recaw            who liked / ReCAWed a post
 //   GET /api/ql1/posts?seqs=1,2,…  posts by seq, at most 50 (bookmarks)
-//   GET /api/ql1/cards?ids=1,2,…   the names' card pictures (inline SVG), at most 50 known names;
+//   GET /api/ql1/cards?ids=1,2,…   the names' card pictures (inline SVG), at most 50 known names a request;
 //                                  each is read from the chain once and kept (CAWGRAM's icons, 2026-12-12)
 //   GET /health
 // Everything here is public chain data: reads are open, and the pages listed in
@@ -37,7 +37,8 @@ const decodeString = (hex) => { try { return AbiCoder.defaultAbiCoder().decode([
 
 /**
  * The card pictures of these ids (names the reader has seen): kept ones from D1, the rest
- * read now in one batch and kept. A node that does not answer leaves them for next time.
+ * read now in one batch and kept. A node that does not answer leaves them for next time:
+ * those ids come back in `pending` (asked again later; the answer is then not kept by browsers).
  */
 async function cardsFor(store, rpcUrl, ids) {
   const known = await store.knownNames(ids);
@@ -59,7 +60,7 @@ async function cardsFor(store, rpcUrl, ids) {
   }
   const cards = {};
   for (const id of wanted) if (kept.get(id)) cards[id] = kept.get(id);
-  return cards;
+  return { cards, pending: wanted.filter((id) => !kept.has(id)) };
 }
 
 function settings(env) {
@@ -153,8 +154,10 @@ export default {
         const raw = list(q.get('ids'));
         if (!raw.length || raw.length > MAX_CARDS || !raw.every((x) => /^[1-9]\d{0,15}$/.test(x))) return reply(400, { error: 'BAD_REQUEST' });
         const ids = [...new Set(raw.map(Number))];
-        // A day in the browser: a name's card never changes.
-        return reply(200, { chainId: QL1.chainId, cards: await cardsFor(store, settings(env).rpcUrl, ids) }, 86400);
+        const { cards, pending } = await cardsFor(store, settings(env).rpcUrl, ids);
+        // A day in the browser when every card was read (a name's card never changes); not kept
+        // at all when some could not be read now, so they are asked again (audit, 2026-12-12).
+        return reply(200, { chainId: QL1.chainId, cards, pending }, pending.length ? 0 : 86400);
       }
       if (call === 'search' && arg === undefined) {
         const text = (q.get('q') || '').slice(0, 100);

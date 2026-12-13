@@ -8,13 +8,12 @@
 //   postHistory(index, postId) -> { postId, accountRef, deleted, deletion, versions } or null
 //     index: page-views.mjs indexSnapshot() of the whole snapshot (with envelopeHex)
 //     versions: [{ kind: 'post.create' | 'post.update', text, media (count), anchoredAt, txHash, position }],
-//               oldest first; text null when it cannot be read back
+//               oldest first, every one (no cap, audit 2026-12-12); text null when it cannot be read back
 //     deletion: { anchoredAt, txHash, position } of the post.delete, or null
 import { decode } from '@ipld/dag-cbor';
 import { getBytes, hexlify } from 'ethers';
 
 export const POST_ID = /^0x[0-9a-f]{64}$/;
-export const MAX_VERSIONS = 100;
 const VALID = 'VALID_PENDING_FINALITY';
 const byPosition = (a, b) => {
   const x = a.position || [0, 0, 0], y = b.position || [0, 0, 0];
@@ -55,9 +54,7 @@ export function postHistory(index, postId) {
     const body = bodyOf(anchor);
     if (!body || hexOf(body.target) !== id) continue;
     if (anchor.kind === 'post.delete') { deletion = when(anchor); continue; }
-    if (versions.length < MAX_VERSIONS) {
-      versions.push({ kind: 'post.update', text: typeof body.text === 'string' ? body.text : null, media: mediaCount(body.media), ...when(anchor) });
-    }
+    versions.push({ kind: 'post.update', text: typeof body.text === 'string' ? body.text : null, media: mediaCount(body.media), ...when(anchor) });
   }
   return { postId: id, accountRef: post.accountRef, deleted: Boolean(post.deleted), deletion, versions };
 }
