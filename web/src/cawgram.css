@@ -9,6 +9,7 @@
   background: var(--surface); color: var(--ink); font-size: calc(15px * var(--text-scale));
 }
 .cg-sources { padding-top: 10px; }
+.cg-source { display: inline-block; margin-right: 1em; }
 .cg-chain {
   font-family: var(--mono); font-size: calc(11px * var(--text-scale)); font-weight: 700; line-height: 1;
   padding: 3px 6px; border-radius: 6px; align-self: center;
@@ -65,6 +66,13 @@ a.follow-count:hover { text-decoration: underline; }
 .cg-bookmarks-note { margin: 4px 24px 8px; }
 .cg-gone { padding: 12px 24px; border-bottom: 1px solid var(--line); }
 
+/* The networks shown, with a green dot (local.css has 42GRAM's; it is not loaded here, so the
+   dot was an empty inline box: a grey sliver, 2026-12-13). */
+.network-chip { display: flex; align-items: center; gap: 8px; margin: 0; font-size: calc(13px * var(--text-scale)); font-weight: 700; }
+.network-chip .state-dot { flex: 0 0 auto; }
+.state-dot.live { background: #1f9d55; border-color: #1f9d55; }
+.rail .state-dot.live { border-color: var(--rail-ink); }
+
 /* 42Channel (掲示板) posts (2026-12-12). */
 .cg-board { background: var(--tint); color: var(--tint-ink); }
 .cg-board-ref { font-weight: 600; }
@@ -80,6 +88,13 @@ details.post-more > summary::-webkit-details-marker { display: none; }
   box-shadow: 0 8px 24px rgba(21, 20, 38, 0.16);
 }
 .post-more-menu .act { justify-content: flex-start; border-radius: 8px; width: 100%; text-align: left; white-space: nowrap; }
+/* 記録 and 「42GRAM で開く」 etc. (2026-12-13): in the row on wide screens; on phones in this menu,
+   so the row keeps to five icons as on 42GRAM and never pushes the page wider. */
+.post-more-menu .cg-menu-link { display: none; text-decoration: none; }
+@media (max-width: 760px) {
+  .post-actions .cg-row-link { display: none; }
+  .post-more-menu .cg-menu-link { display: flex; }
+}
 .cg-share .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .cg-toast {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); z-index: 50; margin: 0;

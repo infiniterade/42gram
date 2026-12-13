@@ -378,7 +378,7 @@ function copyByHand(url) {
   input.setSelectionRange(0, url.length);
 }
 /** 共有: 「リンクをコピー」, and the device's own sharing where there is one (phones, some PCs). */
-function shareMenu(post) {
+function shareMenu(post, links = []) {
   const box = el('details', 'post-more cg-share');
   const summary = el('summary', 'act post-more-button');
   summary.append(icon('share'), el('span', 'label', T('共有')));
@@ -399,6 +399,13 @@ function shareMenu(post) {
   });
   if (typeof navigator.share === 'function') {
     item(T('ほかのアプリで共有'), () => navigator.share({ url: shareUrl(post) }).catch(() => {}));
+  }
+  // 記録 and the app's own page: shown here on phones only (cawgram.css), where the row has no room.
+  for (const [href, label] of links) {
+    const a = link(href, 'act cg-menu-link', label, true);
+    a.setAttribute('role', 'menuitem');
+    a.addEventListener('click', () => { box.open = false; });
+    list.append(a);
   }
   box.append(summary, list);
   // Only one menu open at a time.
@@ -538,21 +545,26 @@ function card(item, { focus = false } = {}) {
   actions.append(count('reply', T('返信'), post.counts.replies),
     count('like', T('いいね'), post.counts.likes, post.counts.likes ? postHref(post) + '/likes' : null),
     count('recaw', 'ReCAW', post.counts.recaws, post.counts.recaws ? postHref(post) + '/recaws' : null));
-  actions.append(shareMenu(post));
-  const mark = bookmarkButton(post);
-  if (mark) actions.append(mark);
-  if (post.tx) {
-    const rec = link((post.chain === 'ID' ? ID_NET.explorer : EXPLORERS[post.chain]) + '/tx/' + post.tx, 'act act-text act-quiet', T('記録'), true);
-    rec.title = T('チェーンの記録を開く');
-    actions.append(rec);
-  }
-  // The post on the app it was written for: 42GRAM, or CAW SocialFi (QL1).
-  // 42Channel's: on the board.
+  // 記録 (the chain's record) and the post on the app it was written for (42GRAM, CAW SocialFi
+  // for QL1, the board for 42Channel): at the right of the row on wide screens; on phones in the
+  // 共有 menu instead, so the row keeps to five icons as on 42GRAM (2026-12-13, the owner's phone).
+  const record = post.tx ? (post.chain === 'ID' ? ID_NET.explorer : EXPLORERS[post.chain]) + '/tx/' + post.tx : null;
   const [elsewhere, appName, appTitle] = post.board ? [boardUrl(ID_NET.site, post), '42Channel', T('42Channel で開く')]
     : post.chain === 'ID' ? [gramPostUrl(ID_NET.site, post.id), '42GRAM', T('42GRAM で開く')]
       : [socialFiPostUrl(post.cawId, language()), 'CAW SocialFi', T('CAW SocialFi（QL1）で開く')];
+  const menuLinks = [];
+  if (record) menuLinks.push([record, T('チェーンの記録を開く')]);
+  if (elsewhere) menuLinks.push([elsewhere, appTitle]);
+  actions.append(shareMenu(post, menuLinks));
+  const mark = bookmarkButton(post);
+  if (mark) actions.append(mark);
+  if (record) {
+    const rec = link(record, 'act act-text act-quiet cg-row-link', T('記録'), true);
+    rec.title = T('チェーンの記録を開く');
+    actions.append(rec);
+  }
   if (elsewhere) {
-    const open = link(elsewhere, 'act act-text act-quiet cg-open', appName, true);
+    const open = link(elsewhere, 'act act-text act-quiet cg-open cg-row-link', appName, true);
     open.title = appTitle;
     actions.append(open);
   }
@@ -580,7 +592,8 @@ function sourcesLine(extra = '') {
       (s.status === 'HALTED' ? T('・読み取りを止めています') : s.head && s.head - s.cursor > 100 ? T('・追いついている途中です') : ''));
   }
   const line = $('sources');
-  line.textContent = parts.join('　') + (extra ? '　' + extra : '');
+  // One piece per network, each kept whole when the line wraps on a phone (2026-12-13).
+  line.replaceChildren(...[...parts, ...(extra ? [extra] : [])].map((text) => el('span', 'cg-source', text)));
   line.classList.toggle('error', Boolean(state.idError || state.ql1.error));
 }
 function setView(view, title) {
