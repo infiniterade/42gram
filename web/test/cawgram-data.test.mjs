@@ -152,6 +152,22 @@ test('links: only http(s), without the punctuation after them', () => {
   assert.deepEqual(linkParts('「https://example.com」です'), [{ text: '「' }, { url: 'https://example.com' }, { text: '」です' }]);
   assert.deepEqual(linkParts('https://user:pw@example.com/'), [{ text: 'https://user:pw@example.com/' }]);
   assert.deepEqual(linkParts(''), []);
+  // Written without https:// (42GRAM's quote links, 2026-12-13): a host and a path, opened as https://.
+  assert.deepEqual(linkParts('Mentions are working✅\n42g-testnet.pages.dev/#/q/QjF7tqNsHnx'), [
+    { text: 'Mentions are working✅\n' },
+    { url: 'https://42g-testnet.pages.dev/#/q/QjF7tqNsHnx', shown: '42g-testnet.pages.dev/#/q/QjF7tqNsHnx' }
+  ]);
+  assert.deepEqual(linkParts('こちら caw.is/manifesto。'), [{ text: 'こちら ' }, { url: 'https://caw.is/manifesto', shown: 'caw.is/manifesto' }, { text: '。' }]);
+  assert.deepEqual(linkParts('見て→cawgram.pages.dev/#/u/alice@42Chain'), [{ text: '見て→' }, { url: 'https://cawgram.pages.dev/#/u/alice@42Chain', shown: 'cawgram.pages.dev/#/u/alice@42Chain' }]);
+  assert.deepEqual(linkParts('localhost:8080/x'), [{ text: 'localhost:8080/x' }]);
+  assert.deepEqual(linkParts('サイトはcawgram.pages.dev/です'), [{ text: 'サイトは' }, { url: 'https://cawgram.pages.dev/', shown: 'cawgram.pages.dev/' }, { text: 'です' }]);
+  assert.deepEqual(linkParts('https://caw.is/aです'), [{ url: 'https://caw.is/a' }, { text: 'です' }]);
+  // Not addresses: no "/", a version number, a word around it, an e-mail address, a file name.
+  for (const plain of ['caw.is', 'v1.2/3', 'see caw.is', 'me@caw.is/x', 'abc.caw.is/x'.replace('abc.', 'abc_.'), 'readme.md', '1.5/2.0']) {
+    assert.ok(linkParts(plain).every((part) => !part.url), plain);
+  }
+  // An address after https:// is taken whole, not again without it.
+  assert.deepEqual(linkParts('https://caw.is/a b'), [{ url: 'https://caw.is/a' }, { text: ' b' }]);
 });
 
 test('times and name addresses', () => {

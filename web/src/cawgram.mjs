@@ -59,7 +59,12 @@ document.title = T('CAWGRAM｜42GRAM（{network}）と QL1 の CAW を見る', N
 const QL1 = root.dataset.ql1;
 const $ = (id) => document.getElementById(id);
 const feed = $('feed');
-const moreBtn = $('more-btn');
+// The next QL1 page is read when the end of the home list comes near (2026-12-13, the owner: no
+// 「もっと見る」 button; it loads as you scroll). #more sits under the list; while a page is read it
+// says 読み込んでいます….
+const moreBox = $('more');
+const moreStatus = $('more-status');
+const moreState = { on: false, busy: false };
 const PAGE = 30;
 
 // Each name's CAW NAME NFT picture comes from the reader of its chain (the 42 Indexer's cards,
@@ -226,7 +231,8 @@ function tile(author) {
 }
 function textWithLinks(text) {
   const p = el('p', 'post-text');
-  for (const part of linkParts(text)) p.append(part.url ? link(part.url, 'post-link', part.url, true) : document.createTextNode(part.text));
+  // An address written without https:// is shown as written (part.shown) and opens with it.
+  for (const part of linkParts(text)) p.append(part.url ? link(part.url, 'post-link', part.shown ?? part.url, true) : document.createTextNode(part.text));
   return p;
 }
 // ---------- the record: deleted posts and earlier versions (42 side; QL1 posts are never edited or deleted) ----------
@@ -621,12 +627,29 @@ function renderHome() {
   $('view-top').replaceChildren();
   const { items, more } = mergeTimeline({ id: state.id?.items || [], ql1: state.ql1.items, ql1More: !state.ql1.done, tab });
   showItems(items, T('まだ投稿がありません。'));
-  moreBtn.hidden = !more;
+  moreState.on = more;
   sourcesLine();
+  // A short list (or a tall screen): the end is already in sight, so the next page is read now.
+  queueMicrotask(moreIfNear);
+}
+/** No more to read on this view. */
+function moreOff() { moreState.on = false; moreStatus.hidden = true; }
+/** Whether the end of the list is within a screen and a half of the bottom of the window. */
+function nearEnd() {
+  const r = moreBox.getBoundingClientRect();
+  return r.top < (window.innerHeight || 0) * 2.5;
+}
+/** Reads the next QL1 page when there is one, none is being read, and the end is near. */
+async function moreIfNear() {
+  if (!moreState.on || moreState.busy || state.route.view !== 'home' || !nearEnd()) return;
+  moreState.busy = true;
+  moreStatus.hidden = false;
+  try { await loadQl1Page(); } finally { moreState.busy = false; moreStatus.hidden = true; }
+  if (state.route.view === 'home') renderHome(); // draws the longer list, then checks the end again
 }
 async function renderPost(chain, id, live, net = null) {
   setView('post', T('投稿'));
-  moreBtn.hidden = true;
+  moreOff();
   $('view-top').replaceChildren(link('#/', 'text-link', T('← ホームへ')));
   // A shared link to another 42 network's post (the testnet's, once CAWGRAM shows production): said so,
   // and opened on that network's 42GRAM, as a bookmark of it is (2026-12-12 audit).
@@ -662,7 +685,7 @@ async function renderPost(chain, id, live, net = null) {
 }
 async function renderName(name, chain, live) {
   setView('name', handle({ chain, name }));
-  moreBtn.hidden = true;
+  moreOff();
   const top = el('section', 'profile-panel cg-name');
   let info = null, items = [];
   if (chain === 'ID' && state.id) {
@@ -703,7 +726,7 @@ async function renderName(name, chain, live) {
 }
 async function renderSearch(query, live) {
   setView('search', T('検索'));
-  moreBtn.hidden = true;
+  moreOff();
   $('view-top').replaceChildren();
   $('search-input').value = query;
   if (!query.trim()) { feed.replaceChildren(el('p', 'empty', T('本文や CAW NAME を入れて探せます。\n{network} と QL1 の両方から探します。', NET))); sourcesLine(); return; }
@@ -718,7 +741,7 @@ async function renderSearch(query, live) {
 /** フォロー中 / フォロワー of a name (2026-12-12). */
 async function renderFollows(name, chain, list, live) {
   setView('follows', handle({ chain, name }));
-  moreBtn.hidden = true;
+  moreOff();
   const base = '#/u/' + encodeURIComponent(name + '@' + chain);
   $('view-top').replaceChildren(link(base, 'text-link', T('← {name} へ', { name: handle({ chain, name }) })),
     listTabs([['following', T('フォロー中'), base + '/following'], ['followers', T('フォロワー'), base + '/followers']], list));
@@ -740,7 +763,7 @@ async function renderFollows(name, chain, list, live) {
 /** Who liked / ReCAWed a post, under the post (2026-12-12). */
 async function renderActors(chain, id, kind, live) {
   setView('actors', kind === 'recaw' ? T('ReCAWした人') : T('いいねした人'));
-  moreBtn.hidden = true;
+  moreOff();
   let post = null, accounts = null;
   if (chain === 'ID' && state.id) {
     post = state.id.post('ID:' + String(id).toLowerCase());
@@ -763,7 +786,7 @@ async function renderActors(chain, id, kind, live) {
 /** ブックマーク: the posts kept in this browser, newest kept first (2026-12-12). */
 async function renderBookmarks(live) {
   setView('bookmarks', T('ブックマーク'));
-  moreBtn.hidden = true;
+  moreOff();
   $('view-top').replaceChildren(el('p', 'cg-note cg-bookmarks-note', T('ブックマークは、このブラウザーにだけ保存されます。チェーンには記録されず、ほかの人には見えません。')));
   const keys = bookmarks.list(BOOKMARKS).map((entry) => entry.postId);
   const found = new Map();
@@ -808,7 +831,7 @@ async function renderBookmarks(live) {
 // 設定: the same choices as 42GRAM's 設定 (this site keeps its own).
 function renderSettings() {
   setView('settings', T('設定'));
-  moreBtn.hidden = true;
+  moreOff();
   feed.replaceChildren();
   const box = el('section', 'settings-view cg-settings');
   box.setAttribute('aria-label', T('設定'));
@@ -903,7 +926,7 @@ async function draw(r) {
   if (key !== state.drawn && READ_VIEWS.has(r.view)) {
     $('view-top').replaceChildren();
     feed.replaceChildren(el('p', 'status cg-loading', T('読み込んでいます…')));
-    moreBtn.hidden = true;
+    moreOff();
   }
   state.drawn = key;
   if (r.view === 'post') await renderPost(r.chain, r.id, live, r.net ?? null);
@@ -931,12 +954,12 @@ async function reload() {
   $('refresh-btn').disabled = false;
   await route();
 }
-moreBtn.addEventListener('click', async () => {
-  moreBtn.disabled = true;
-  await loadQl1Page();
-  moreBtn.disabled = false;
-  if (state.route.view === 'home') renderHome();
-});
+// The end of the list coming into sight (and scrolling, for browsers without IntersectionObserver).
+if (typeof IntersectionObserver === 'function') {
+  new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) moreIfNear(); }, { rootMargin: '0px 0px 150% 0px' }).observe(moreBox);
+} else {
+  window.addEventListener('scroll', () => moreIfNear(), { passive: true });
+}
 $('refresh-btn').addEventListener('click', reload);
 $('search-form').addEventListener('submit', (event) => {
   event.preventDefault();

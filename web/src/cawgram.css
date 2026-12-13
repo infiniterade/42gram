@@ -24,6 +24,9 @@ a.act { text-decoration: none; }
 .cg-note { margin-top: 6px; font-size: calc(13px * var(--text-scale)); color: var(--muted); }
 .cg-section { padding: 14px 24px 6px; font-size: calc(15px * var(--text-scale)); font-weight: 800; border-top: 1px solid var(--line); }
 .cg-more { display: flex; justify-content: center; padding: 18px 0 40px; }
+/* Not where the browser holds the scroll when the list grows (scroll anchoring): held there, the page
+   would follow it down and read page after page by itself (2026-12-13). */
+.cg-more { overflow-anchor: none; }
 .cg-more [hidden] { display: none; }
 .cg-name { margin: 14px 24px 0; }
 #view-top .text-link { margin: 12px 24px 0; }

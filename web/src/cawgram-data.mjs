@@ -385,20 +385,28 @@ export function mergeTimeline({ id = [], ql1 = [], ql1More = false, tab = 'all' 
   return { items: sortItems([...ql1, ...id.filter((x) => x.time >= floor)]), more: ql1More };
 }
 
-/** Text as plain parts and http(s) links; nothing is ever read as HTML. */
+/** Text as plain parts and web addresses as links; nothing is ever read as HTML. */
 export function linkParts(text) {
   const out = [];
-  const re = /https?:\/\/[^\s<>"'「」（）]+/g;
+  // An address with http(s)://, or one written without it as a host and a path (2026-12-13, the owner:
+  // 42GRAM's quote links are "42g-testnet.pages.dev/#/q/<short id>"). Without a scheme it needs a
+  // dotted host ending in letters and a "/", not inside a word or an e-mail address, so "v1.2" or
+  // "a.b" stay text; it opens as https:// and is shown as written ({ url, shown }).
+  // The characters of an address are ASCII, as in 42GRAM (post-links.mjs): it ends at a space, a quote
+  // or Japanese text ("cawgram.pages.dev/です" links cawgram.pages.dev/).
+  const re = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&*+,;=%()]+|(?<![A-Za-z0-9@._\/-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(?::\d{1,5})?\/[A-Za-z0-9\-._~:/?#[\]@!$&*+,;=%()]*/g;
   let last = 0, m;
   const s = String(text ?? '');
   while ((m = re.exec(s))) {
-    let url = m[0].replace(/[.,!?;:)\]、。！？]+$/u, '');
+    const written = m[0].replace(/[.,!?;:)\]、。！？]+$/u, '');
+    const bare = !/^https?:\/\//i.test(written);
+    const url = bare ? 'https://' + written : written;
     let ok = false;
     try { const u = new URL(url); ok = (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password; } catch { ok = false; }
     if (!ok) continue;
     if (m.index > last) out.push({ text: s.slice(last, m.index) });
-    out.push({ url });
-    last = m.index + url.length;
+    out.push(bare ? { url, shown: written } : { url });
+    last = m.index + written.length;
     re.lastIndex = last;
   }
   if (last < s.length) out.push({ text: s.slice(last) });
